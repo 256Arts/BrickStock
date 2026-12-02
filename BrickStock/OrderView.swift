@@ -37,7 +37,7 @@ struct OrderView: View {
             content(order)
         } else {
             ContentUnavailableView("Order Not Found", systemImage: "shippingbox",
-                                   description: Text("Order \(orderID) is no longer in the downloaded orders."))
+                                   description: Text("Order #\(orderID) is no longer in the downloaded orders."))
         }
     }
 
@@ -53,7 +53,7 @@ struct OrderView: View {
         }
         .formStyle(.grouped)
         .sheet(isPresented: $isPicking) { PickingView(order: order, lots: lots) }
-        .navigationTitle(Text("Order \(order.id)"))
+        .navigationTitle(Text("Order #\(order.id)"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -296,6 +296,7 @@ private struct OrderLotCell: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
+        .help(lot.itemName.isEmpty ? lot.itemID : lot.itemName)
         .accessibilityElement(children: .combine)
     }
 }
