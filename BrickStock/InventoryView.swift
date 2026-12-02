@@ -114,7 +114,21 @@ struct InventoryView: View {
                     StatusBar(model: model)
                 }
                 .marketCheck(model)
-                .inspector(isPresented: $showsInspector) { InspectorView(model: model) }
+                .inspector(isPresented: inspectorIsPresented) {
+                    if let tool = model.editTool {
+                        EditToolView(model: model, request: tool)
+                            .inspectorColumnWidth(min: 300, ideal: 340, max: 480)
+                    } else {
+                        InspectorView(model: model)
+                    }
+                }
+        }
+    }
+
+    /// Shown while a bulk edit is in it; closing it cancels the edit, leaving the inspector as it was.
+    private var inspectorIsPresented: Binding<Bool> {
+        Binding { showsInspector || model.editTool != nil } set: { isPresented in
+            if !isPresented, model.editTool != nil { model.editTool = nil } else { showsInspector = isPresented }
         }
     }
 
@@ -122,12 +136,10 @@ struct InventoryView: View {
     private var lots: some View {
         if isCompact {
             LotList(model: model)
-                .editToolPopover($model.editTool, model: model)
         } else {
             // Each purpose has its own column layout.
             LotTable(model: model)
                 .id(document.purpose)
-                .editToolPopover($model.editTool, model: model)
         }
     }
 

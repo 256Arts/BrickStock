@@ -352,12 +352,12 @@ nonisolated struct PDFFile: FileDocument {
 
 // MARK: Sheet
 
-/// Chooses the layout and paper, previews the first page, then prints or exports a PDF.
+/// Chooses the paper, previews the first page, then prints or exports a PDF.
 struct PrintSheet: View {
     let model: InventoryViewModel
     @Environment(Workspace.self) private var workspace
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(AppSettings.printTemplate) private var template = PrintTemplate.classicList
+    private let template = PrintTemplate.classicList
     @State private var paper = PaperSize.default
     @State private var selectedOnly = false
     @State private var job: PrintJob?
@@ -372,19 +372,12 @@ struct PrintSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Layout", selection: $template) {
-                        ForEach(PrintTemplate.allCases) { Text($0.title).tag($0) }
-                    }
                     Picker("Paper", selection: $paper) {
                         ForEach(PaperSize.allCases) { Text($0.title).tag($0) }
                     }
                     if hasSelection {
                         Toggle("Selected Lots Only", isOn: $selectedOnly)
                     }
-                } footer: {
-                    Text(template == .pickList
-                         ? "Lots are sorted by their remarks, where the storage location goes."
-                         : "Lots are printed in the order shown, with their totals at the end.")
                 }
                 Section {
                     ZStack {
@@ -408,14 +401,14 @@ struct PrintSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() } }
-                ToolbarItemGroup(placement: .confirmationAction) {
-                    Button("Export PDF…") { exportFile = PDFFile(data: makeJob().pdfData()) }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Export PDF…", systemImage: "square.and.arrow.up") { exportFile = PDFFile(data: makeJob().pdfData()) }
                         .disabled(isLoadingPictures)
-                    Button("Print…") {
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Print…", systemImage: "printer") {
                         let job = makeJob()
-                        dismiss()
-                        // Let the sheet go before the print panel appears.
-                        Task { @MainActor in PDFPrinter.print(job.pdfData(), jobName: job.title) }
+                        PDFPrinter.print(job.pdfData(), jobName: job.title)
                     }
                     .keyboardShortcut(.defaultAction)
                     .disabled(isLoadingPictures)

@@ -1,11 +1,14 @@
 import BrickStoreKit
 import SwiftUI
 
-/// A bulk edit with options, previewed in place: it opens in a popover over the lots, which show the proposed values
-/// until Apply. Plain field changes (Condition, Quantity, "+10%" on prices…) are edited directly in the cells and the
-/// inspector instead.
+/// A bulk edit with options, previewed in place: it opens in the inspector, beside the lots, which show the proposed
+/// values until Apply (a sheet would cover them; a popover invoked from a menu has nothing to point at). Plain field
+/// changes (Condition, Quantity, "+10%" on prices…) are edited directly in the cells and the inspector instead.
 enum EditTool: Hashable {
     case consolidate, applySuggestedPrices, tierPrices, spreadCost, changeCurrency
+
+    /// Merging and spreading need several lots.
+    var needsSeveralLots: Bool { self == .consolidate || self == .spreadCost }
 }
 
 /// A tool applied to a set of lots: the selection, or every lot when nothing was selected.
@@ -17,7 +20,7 @@ struct EditToolRequest: Identifiable {
 }
 
 extension InventoryViewModel {
-    /// Opens `tool`'s popover for `ids` (default: the selection; empty means all lots).
+    /// Opens `tool` for `ids` (default: the selection; empty means all lots).
     func show(_ tool: EditTool, for ids: Set<BrickLink.Lot.ID>? = nil) {
         let ids = ids ?? selection
         if let first = ids.first, ids.count > 1 || !selection.contains(first) { selection = ids }
@@ -34,6 +37,32 @@ extension InventoryViewModel {
     }
 
     var canEditLots: Bool { document.state == .ready }
+
+    /// The tools that make sense for this inventory: pricing tools only where lots are priced for sale, nothing
+    /// for read-only BrickLink orders and carts, merging only for wanted lists.
+    var availableTools: Set<EditTool> {
+        if case let .brickLink(source) = document.id {
+            switch source {
+            case .store: break
+            case .wantedList: return [.consolidate]
+            case .order, .cart: return []
+            }
+        }
+        switch document.purpose {
+        case .store: return [.consolidate, .applySuggestedPrices, .tierPrices, .spreadCost, .changeCurrency]
+        case .collection: return [.consolidate, .changeCurrency]
+        case .build: return [.consolidate]
+        case .purchase: return [.consolidate, .spreadCost, .changeCurrency]
+        }
+    }
+
+    /// Whether `tool` can run on `ids` (default: the selection; empty means all lots).
+    func canShow(_ tool: EditTool, for ids: Set<BrickLink.Lot.ID>? = nil) -> Bool {
+        guard canEditLots, !document.inventory.lots.isEmpty else { return false }
+        let ids = ids ?? selection
+        let count = ids.isEmpty ? document.inventory.lots.count : ids.count
+        return !tool.needsSeveralLots || count > 1
+    }
 }
 
 // MARK: Menu
@@ -44,41 +73,46 @@ struct EditToolButtons: View {
     var ids: Set<BrickLink.Lot.ID>?
 
     var body: some View {
-        Button("Consolidate Lots…", systemImage: "arrow.triangle.merge") { model?.show(.consolidate, for: ids) }
+        button("Consolidate Lots…", systemImage: "arrow.triangle.merge", .consolidate)
             .keyboardShortcut("k", modifiers: [.shift, .command])
-        Button("Apply Suggested Prices…", systemImage: "tag") { model?.show(.applySuggestedPrices, for: ids) }
+        button("Apply Suggested Prices…", systemImage: "tag", .applySuggestedPrices)
             .keyboardShortcut("g", modifiers: [.shift, .command])
-        Button("Set Tier Prices…", systemImage: "list.number") { model?.show(.tierPrices, for: ids) }
-        Button("Spread Cost…", systemImage: "divide") { model?.show(.spreadCost, for: ids) }
-        Button("Change Currency…", systemImage: "dollarsign.arrow.trianglehead.counterclockwise.rotate.90") {
-            model?.show(.changeCurrency, for: ids)
+        button("Set Tier Prices…", systemImage: "list.number", .tierPrices)
+        button("Spread Cost…", systemImage: "divide", .spreadCost)
+        button("Change Currency…", systemImage: "dollarsign.arrow.trianglehead.counterclockwise.rotate.90", .changeCurrency)
+    }
+
+    @ViewBuilder
+    private func button(_ title: LocalizedStringKey, systemImage: String, _ tool: EditTool) -> some View {
+        if model?.availableTools.contains(tool) ?? true {
+            Button(title, systemImage: systemImage) { model?.show(tool, for: ids) }
+                .disabled(model?.canShow(tool, for: ids) != true)
         }
     }
 }
 
-extension View {
-    /// The open bulk edit's popover, hanging over the leading columns (picture, item, description), which none of the
-    /// edits change, so the values it proposes stay visible. Arrow on top, so it hangs down from the lots' top edge:
-    /// iPadOS keeps the requested edge (AppKit flips it), and a bottom arrow squeezed it into the toolbar's height.
-    func editToolPopover(_ request: Binding<EditToolRequest?>, model: InventoryViewModel) -> some View {
-        popover(item: request, attachmentAnchor: .point(UnitPoint(x: 0.2, y: 0)), arrowEdge: .top) { request in
-            Group {
-                switch request.tool {
-                case .consolidate: ConsolidateTool(model: model, request: request)
-                case .applySuggestedPrices: SuggestedPricesTool(model: model, request: request)
-                case .tierPrices: TierPricesTool(model: model, request: request)
-                case .spreadCost: SpreadCostTool(model: model, request: request)
-                case .changeCurrency: ChangeCurrencyTool(model: model)
-                }
+/// The options of an open bulk edit, in the inspector.
+struct EditToolView: View {
+    let model: InventoryViewModel
+    let request: EditToolRequest
+
+    var body: some View {
+        Group {
+            switch request.tool {
+            case .consolidate: ConsolidateTool(model: model, request: request)
+            case .applySuggestedPrices: SuggestedPricesTool(model: model, request: request)
+            case .tierPrices: TierPricesTool(model: model, request: request)
+            case .spreadCost: SpreadCostTool(model: model, request: request)
+            case .changeCurrency: ChangeCurrencyTool(model: model)
             }
-            .presentationCompactAdaptation(.sheet)
-            .presentationDetents([.medium, .large])
-            .onDisappear { model.proposal = nil }
         }
+        .presentationDetents([.medium, .large])
+        .id(request.id)
+        .onDisappear { model.proposal = nil }
     }
 }
 
-// MARK: Shared popover
+// MARK: Shared panel
 
 /// What a tool's current options would do: proposed in the lots, summarized under its options.
 private struct ToolPreview {
@@ -153,9 +187,9 @@ private struct NotablePriceChanges: View {
     }
 }
 
-/// A tool's options with Cancel and Apply; while open, the lots show what Apply would do (`InventoryViewModel.proposal`).
+/// A tool's options with Cancel and Apply, filling the inspector; while open, the lots show what Apply would do (`InventoryViewModel.proposal`).
 /// Apply is disabled while the options are incomplete, the edit is impossible, or nothing would change.
-private struct ToolPopover<Content: View, Options: Hashable>: View {
+private struct ToolPanel<Content: View, Options: Hashable>: View {
     let model: InventoryViewModel
     let title: LocalizedStringKey
     var applyTitle: LocalizedStringKey = "Apply"
@@ -163,13 +197,10 @@ private struct ToolPopover<Content: View, Options: Hashable>: View {
     let request: EditToolRequest?
     /// The preview re-runs, debounced, when these change.
     let options: Options
-    /// Height of the options: popovers don't size forms to their content.
-    var height: CGFloat = 200
     /// `nil` while the options are incomplete.
     let preview: () async throws -> ToolPreview?
     let action: () async throws -> BrickLink.InventoryEdit.Result?
     @ViewBuilder var content: Content
-    @Environment(\.dismiss) private var dismiss
     @State private var isBusy = false
     @State private var state = PreviewState.pending
     @State private var hasPreviewed = false
@@ -193,7 +224,6 @@ private struct ToolPopover<Content: View, Options: Hashable>: View {
                 .padding(.top, 14)
             Form { content }
                 .formStyle(.grouped)
-                .frame(height: height)
             if case let .ready(preview) = state, !preview.notablePriceChanges.isEmpty {
                 NotablePriceChanges(changes: preview.notablePriceChanges, lots: preview.preview.proposedLots,
                                     currencyCode: preview.preview.newCurrencyCode, priceDigits: model.priceFractionDigits)
@@ -211,9 +241,13 @@ private struct ToolPopover<Content: View, Options: Hashable>: View {
             .controlSize(.large)
             .padding([.horizontal, .bottom])
         }
-        .frame(width: 400)
         .interactiveDismissDisabled(isBusy)
         .task(id: PreviewKey(options: options, revision: model.document.revision)) { await updatePreview() }
+    }
+
+    /// Returns the inspector to the selection.
+    private func dismiss() {
+        model.editTool = nil
     }
 
     private var canApply: Bool {
@@ -338,11 +372,11 @@ private struct ToolPopover<Content: View, Options: Hashable>: View {
     }
 }
 
-extension ToolPopover {
+extension ToolPanel {
     /// A tool whose options make one `InventoryEdit` (`nil` while incomplete), previewed off the main actor and applied with undo.
     init(model: InventoryViewModel, title: LocalizedStringKey, applyTitle: LocalizedStringKey = "Apply", request: EditToolRequest?,
-         options: Options, height: CGFloat = 200, edit: @escaping () throws -> BrickLink.InventoryEdit?, @ViewBuilder content: () -> Content) {
-        self.init(model: model, title: title, applyTitle: applyTitle, request: request, options: options, height: height) {
+         options: Options, edit: @escaping () throws -> BrickLink.InventoryEdit?, @ViewBuilder content: () -> Content) {
+        self.init(model: model, title: title, applyTitle: applyTitle, request: request, options: options) {
             guard let edit = try edit() else { return nil }
             return try await ToolPreview(preview: model.document.preview(edit, scope: request?.lots))
         } action: {
@@ -392,8 +426,8 @@ private struct ConsolidateTool: View {
                                              .retain, .stockroom]
 
     var body: some View {
-        ToolPopover(model: model, title: "Consolidate Lots", applyTitle: "Consolidate", request: request,
-                  options: [AnyHashable(destination), keepsEmptyLots, modes], height: 440) {
+        ToolPanel(model: model, title: "Consolidate Lots", applyTitle: "Consolidate", request: request,
+                  options: [AnyHashable(destination), keepsEmptyLots, modes]) {
             .consolidate(model.ordered(request.lots), into: destination.value, modes: modes, keepEmptyLots: keepsEmptyLots)
         } content: {
             Section {
@@ -442,8 +476,8 @@ private struct SuggestedPricesTool: View {
     @State private var isDownloading = true
 
     var body: some View {
-        ToolPopover(model: model, title: "Apply Suggested Prices", request: request,
-                    options: [AnyHashable(strategy), vat, ready ?? -1, isDownloading], height: 300) {
+        ToolPanel(model: model, title: "Apply Suggested Prices", request: request,
+                    options: [AnyHashable(strategy), vat, ready ?? -1, isDownloading]) {
             // Previews what's downloaded so far; the rest downloads in the background while the dialog is open.
             guard let cache = await workspace.priceGuides() else { throw CatalogUnavailable() }
             let (edit, uncached) = try await model.document.suggestedPricesEdit(
@@ -497,7 +531,7 @@ private struct SpreadCostTool: View {
     @State private var byWeight = false
 
     var body: some View {
-        ToolPopover(model: model, title: "Spread Cost", request: request, options: [AnyHashable(amount), byWeight], height: 160) {
+        ToolPanel(model: model, title: "Spread Cost", request: request, options: [AnyHashable(amount), byWeight]) {
             amount > 0 ? .spreadCost(request.lots, amount: amount, byWeight: byWeight) : nil
         } content: {
             Section {
@@ -525,7 +559,7 @@ private struct TierPricesTool: View {
     @State private var percents = [5.0, 10.0, 15.0]
 
     var body: some View {
-        ToolPopover(model: model, title: "Set Tier Prices", request: request, options: percents, height: 200) {
+        ToolPanel(model: model, title: "Set Tier Prices", request: request, options: percents) {
             .setTierPricesRelative(request.lots, percentOff: percents)
         } content: {
             Section {
@@ -559,8 +593,8 @@ private struct ChangeCurrencyTool: View {
         let rates = workspace.exchangeRates
         let current = model.document.inventory.currencyCode
         // The rate is part of the options so the preview updates once rates have downloaded.
-        ToolPopover(model: model, title: "Change Currency", request: nil,
-                  options: [AnyHashable(code), rates.crossRate(from: current, to: code)], height: 140) {
+        ToolPanel(model: model, title: "Change Currency", request: nil,
+                  options: [AnyHashable(code), rates.crossRate(from: current, to: code)]) {
             code == current ? nil : try model.document.changeCurrencyEdit(to: code, exchangeRates: rates)
         } content: {
             Section {

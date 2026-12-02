@@ -12,7 +12,6 @@ enum AppSettings {
     /// Percent from the suggested price at which the market check flags a lot; 0 turns the check off.
     static let marketCheckThreshold = "pricing.marketCheckThreshold"
     static let pictureMaxAge = "pictures.maxAgeDays"
-    static let printTemplate = "print.template"
     static let mcpEnabled = "mcp.enabled"
     /// Notify about new received orders and badge the app icon (`OrderAlerts`); off until turned on.
     static let newOrderNotifications = "orders.notifications"

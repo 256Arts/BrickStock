@@ -59,7 +59,9 @@ struct InventoryToolbar<SourceActions: View, MoreItems: View>: ToolbarContent {
                 moreItems
                 if hasLots {
                     // Apply to the selection, or every lot when nothing is selected.
-                    Section { EditToolButtons(model: model) }
+                    if !model.availableTools.isEmpty {
+                        Section { EditToolButtons(model: model) }
+                    }
                     Divider()
                     Button("Print…", systemImage: "printer") { model.isPrinting = true }
                 }

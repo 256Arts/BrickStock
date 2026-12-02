@@ -60,6 +60,9 @@
         }
       }
     },
+    "(%lld Items)" : {
+
+    },
     "(filtered from ^[%lld lot](inflect: true))" : {
       "localizations" : {
         "de" : {
@@ -113,6 +116,26 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "(ignorera)"
+          }
+        }
+      }
+    },
+    "#%@ · Placed %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "#%1$@ · Placed %2$@"
+          }
+        }
+      }
+    },
+    "#%@ · Received %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "#%1$@ · Received %2$@"
           }
         }
       }
@@ -257,6 +280,16 @@
         }
       }
     },
+    "%@ · %@ · ^[%lld lot](inflect: true)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · ^[%3$lld lot](inflect: true)"
+          }
+        }
+      }
+    },
     "%@ · ^[%lld lot](inflect: true) · ^[%lld item](inflect: true)" : {
       "localizations" : {
         "de" : {
@@ -319,6 +352,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "%@ × %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@"
           }
         }
       }
@@ -433,6 +476,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Poster: %lld · Artiklar: %lld"
+          }
+        }
+      }
+    },
+    "%lld Lots %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld Lots %2$@"
           }
         }
       }
@@ -1473,9 +1526,6 @@
     "All lots priced" : {
 
     },
-    "All Orders" : {
-
-    },
     "All Prices" : {
 
     },
@@ -1571,6 +1621,9 @@
           }
         }
       }
+    },
+    "Alternate %lld" : {
+
     },
     "Alternate ID" : {
       "extractionState" : "stale",
@@ -4361,7 +4414,7 @@
         }
       }
     },
-    "Continue Picking" : {
+    "Contribute on GitHub" : {
 
     },
     "Converts every price and cost in the inventory from %@ with the latest exchange rates." : {
@@ -4399,6 +4452,7 @@
 
     },
     "Copy Address" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4457,6 +4511,9 @@
           }
         }
       }
+    },
+    "Copy Order Number" : {
+
     },
     "Copy XML and Open BrickLink" : {
       "extractionState" : "stale",
@@ -4824,6 +4881,7 @@
 
     },
     "Country" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4880,6 +4938,7 @@
       }
     },
     "CP" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5227,6 +5286,7 @@
 
     },
     "Description" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5253,6 +5313,9 @@
           }
         }
       }
+    },
+    "Developer Website" : {
+
     },
     "Diff. Price" : {
       "extractionState" : "stale",
@@ -6132,12 +6195,6 @@
         }
       }
     },
-    "Estimate from the downloaded price guides, which reload when you apply." : {
-
-    },
-    "Estimate: price guides for ^[%lld lot](inflect: true) download when you apply." : {
-
-    },
     "EU" : {
       "localizations" : {
         "de" : {
@@ -6317,6 +6374,9 @@
           }
         }
       }
+    },
+    "Extra Part" : {
+
     },
     "Extra Parts" : {
 
@@ -7404,35 +7464,6 @@
       }
     },
     "Item ID" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Teile-ID"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "ID artículo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "ID de l’article"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Artikel-ID"
-          }
-        }
-      }
-    },
-    "Item ID" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7582,6 +7613,9 @@
         }
       }
     },
+    "Join Community" : {
+
+    },
     "Keep" : {
       "localizations" : {
         "de" : {
@@ -7729,6 +7763,7 @@
       }
     },
     "Last 7 Days" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7957,6 +7992,7 @@
 
     },
     "Leave Price" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7983,6 +8019,9 @@
           }
         }
       }
+    },
+    "Left out of totals, exports and uploads." : {
+
     },
     "LEGO Element ID (PCC)" : {
       "extractionState" : "stale",
@@ -8671,6 +8710,7 @@
 
     },
     "Mark Lot" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8704,6 +8744,9 @@
     "Mark the selected lots as received" : {
 
     },
+    "Marked as extra in BrickLink XML, as in a set’s inventory." : {
+
+    },
     "Marker" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8734,6 +8777,9 @@
       }
     },
     "Market Check" : {
+
+    },
+    "Match %lld" : {
 
     },
     "Maximum" : {
@@ -9303,6 +9349,9 @@
         }
       }
     },
+    "No Cart Selected" : {
+
+    },
     "No Changed Lots" : {
       "localizations" : {
         "de" : {
@@ -9662,6 +9711,9 @@
         }
       }
     },
+    "No Order Selected" : {
+
+    },
     "No Orders" : {
       "localizations" : {
         "de" : {
@@ -9748,6 +9800,9 @@
           }
         }
       }
+    },
+    "No Wanted List Selected" : {
+
     },
     "No Wanted Lists" : {
       "localizations" : {
@@ -9959,9 +10014,6 @@
     "Nothing Needs Attention" : {
 
     },
-    "Nothing to Do" : {
-
-    },
     "Notifications" : {
 
     },
@@ -10091,9 +10143,6 @@
 
     },
     "Open “%@”" : {
-
-    },
-    "Open as Inventory" : {
 
     },
     "Open BrickStore Access on BrickLink" : {
@@ -10240,6 +10289,9 @@
         }
       }
     },
+    "Opens the lots as an inventory" : {
+
+    },
     "Opens your orders on bricklink.com, where an order is marked packed or shipped; apps can’t change an order’s status" : {
 
     },
@@ -10330,6 +10382,7 @@
       }
     },
     "Order" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10609,9 +10662,6 @@
 
     },
     "Orders Received" : {
-
-    },
-    "Orders to pick and ship show up here." : {
 
     },
     "Orig. Price" : {
@@ -11074,6 +11124,9 @@
         }
       }
     },
+    "Pick" : {
+
+    },
     "Pick List" : {
       "localizations" : {
         "de" : {
@@ -11225,16 +11278,6 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Lagd"
-          }
-        }
-      }
-    },
-    "Placed %@ · ^[%lld lot](inflect: true) · ^[%lld item](inflect: true)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Placed %1$@ · ^[%2$lld lot](inflect: true) · ^[%3$lld item](inflect: true)"
           }
         }
       }
@@ -11450,6 +11493,7 @@
       }
     },
     "Prices are converted from US dollars into %@." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11828,16 +11872,6 @@
         }
       }
     },
-    "Received %@ · ^[%lld lot](inflect: true) · ^[%lld item](inflect: true)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Received %1$@ · ^[%2$lld lot](inflect: true) · ^[%3$lld item](inflect: true)"
-          }
-        }
-      }
-    },
     "Recent Files" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12040,6 +12074,7 @@
       }
     },
     "Reload Price Guides" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13051,6 +13086,7 @@
       }
     },
     "Set to Price Guide" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13079,6 +13115,7 @@
       }
     },
     "Set to Price Guide…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13107,6 +13144,7 @@
       }
     },
     "Set to Zero" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13891,9 +13929,6 @@
           }
         }
       }
-    },
-    "Start Picking" : {
-
     },
     "Starting…" : {
       "localizations" : {
@@ -15045,7 +15080,7 @@
         }
       }
     },
-    "Tracking %@" : {
+    "Tracking" : {
 
     },
     "Tracking Number" : {
@@ -16077,6 +16112,7 @@
       }
     },
     "Without Data" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
