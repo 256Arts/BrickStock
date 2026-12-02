@@ -1,0 +1,178 @@
+import BrickStoreKit
+import SwiftUI
+
+/// The lot table (regular width): every BrickStore column, sortable, customizable per window,
+/// with editable cells. The inventory's purpose decides which columns show until customized.
+struct LotTable: View {
+    @Bindable var model: InventoryViewModel
+    @Environment(Workspace.self) private var workspace
+    /// Column order, widths and visibility, restored with the window; one layout per purpose.
+    @SceneStorage private var columns: TableColumnCustomization<LotRow>
+    /// The purpose the defaults are for (the inventory view rebuilds the table when it changes).
+    private let purpose: InventoryPurpose
+
+    @AppStorage(PictureSize.storageKey) private var pictureSize = PictureSize.medium.rawValue
+
+    init(model: InventoryViewModel) {
+        self.model = model
+        purpose = model.document.purpose
+        // Store keeps the key from before purposes: its defaults are the old ones.
+        let key = purpose == .store ? "lotTableColumns" : "lotTableColumns.\(purpose.rawValue)"
+        _columns = SceneStorage(wrappedValue: TableColumnCustomization<LotRow>(), key)
+    }
+
+    var body: some View {
+        Table(model.shownRows, selection: $model.selection, sortOrder: $model.sortOrder, columnCustomization: $columns) {
+            Group {
+                column(.index, width: 40) { row in
+                    Text(row.index + 1, format: .number).foregroundStyle(.secondary)
+                }
+                // Unnamed and unsorted, like Mail's status column; keeps the old Status column's place.
+                TableColumn(Text(verbatim: "")) { row in
+                    LotIndicator(row: row)
+                        .frame(maxWidth: .infinity)
+                        .removedByProposal(model.isRemovedByProposal(row.id))
+                }
+                .width(18)
+                .customizationID(LotField.status.key)
+                .defaultVisibility(LotField.status.isVisibleByDefault(for: purpose) ? .automatic : .hidden)
+                column(.picture, width: 44) { row in
+                    LotPicture(item: row.lot.item, color: row.lot.color).frame(height: PictureSize(rawValue: pictureSize)?.tableHeight ?? 32)
+                        .padding(-4)
+                        .listRowInsets(EdgeInsets())
+                }
+                textColumn(.itemID, width: 90)
+                column(.description, width: 240) { row in
+                    HStack(spacing: 6) {
+                        Text(row.lot.itemName).lineLimit(1)
+                        LotTags(lot: row.lot)
+                    }
+                }
+                column(.condition, width: 90) { row in
+                    EnumMenu(model: model, row: row, field: .condition, keyPath: \.condition,
+                             values: BrickLink.Condition.allCases, title: \.title) {
+                        Text(row.lot.condition.title)
+                    }
+                }
+                column(.color, width: 140) { row in ColorLabel(lot: row.lot) }
+            }
+            Group {
+                numberColumn(.quantityOrig)
+                numberColumn(.quantityDiff)
+                column(.have, width: 84, marksChanges: false) { row in HaveCell(model: model, row: row) }
+                numberColumn(.quantity)
+                numberColumn(.priceOrig)
+                numberColumn(.priceDiff)
+                numberColumn(.price)
+                numberColumn(.total)
+                numberColumn(.cost)
+            }
+            Group {
+                numberColumn(.bulk)
+                numberColumn(.sale)
+                textColumn(.comments, width: 140)
+                textColumn(.remarks, width: 140)
+                textColumn(.category, width: 120)
+                textColumn(.itemType, width: 100)
+                numberColumn(.tierQ1)
+                numberColumn(.tierP1)
+                numberColumn(.tierQ2)
+                numberColumn(.tierP2)
+            }
+            Group {
+                numberColumn(.tierQ3)
+                numberColumn(.tierP3)
+                textColumn(.lotID, width: 80)
+                column(.retain, width: 50) { row in RetainToggle(model: model, row: row) }
+                column(.stockroom, width: 60) { row in
+                    EnumMenu(model: model, row: row, field: .stockroom, keyPath: \.stockroom,
+                             values: BrickLink.Stockroom.allCases, title: \.title) {
+                        row.lot.stockroom == .none ? Text(verbatim: "–") : Text(row.lot.stockroom.title)
+                    }
+                }
+                textColumn(.reserved, width: 90)
+                numberColumn(.totalWeight)
+                textColumn(.yearReleased, width: 70)
+                textColumn(.marker, width: 90)
+                textColumn(.dateAdded, width: 90)
+            }
+            Group {
+                textColumn(.dateLastSold, width: 90)
+                numberColumn(.weight)
+                textColumn(.alternateIDs, width: 110)
+            }
+        }
+        // Table rows cache their height; rebuild when the picture size changes.
+        .id(pictureSize)
+        // Filter changes that bring back many lots replace the table instead of inserting rows.
+        .id(model.tableGeneration)
+        .lotContextMenu(model)
+        .accessibilityIdentifier("Lots")
+    }
+
+    /// - Parameter marksChanges: Highlight values changed since the difference base (editable
+    ///   number and text cells do it themselves, as they do in the lot editor).
+    private func column(_ field: LotField, width: CGFloat, marksChanges: Bool = true,
+                        @ViewBuilder content: @escaping (LotRow) -> some View) -> some TableColumnContent<LotRow, BrickLink.LotComparator> {
+        TableColumn(header(field), sortUsing: BrickLink.LotComparator(field)) { row in
+            // Table cells are hosted separately and don't always inherit the environment.
+            content(row)
+                .excludedAppearance(row.lot)
+                // Highlights span the cell, as for the text fields.
+                .frame(maxWidth: .infinity, alignment: field.isTrailingAligned ? .trailing : .leading)
+                .changeHighlight(row, marksChanges ? field : nil, priceDigits: model.priceFractionDigits, model: model)
+                .removedByProposal(model.isRemovedByProposal(row.id))
+                .environment(workspace)
+        }
+        // Narrow icon-like columns can shrink to nearly nothing; others keep enough room to read.
+        .width(min: width <= 64 ? 24 : (width * 0.6).rounded(), ideal: width)
+        .customizationID(field.key)
+        .defaultVisibility(field.isVisibleByDefault(for: purpose) ? .automatic : .hidden)
+    }
+
+    /// Currency columns name the currency once here instead of in every cell.
+    private func header(_ field: LotField) -> Text {
+        if field == .picture { return Text(verbatim: "") }
+        let title = field.title(for: purpose)
+        guard field.kind == .currency else { return Text(title) }
+        return Text("\(title) (\(model.document.inventory.currencyCode))")
+    }
+
+    /// Editable text fields get a text field; read-only ones show the display text.
+    private func textColumn(_ field: LotField, width: CGFloat) -> some TableColumnContent<LotRow, BrickLink.LotComparator> {
+        column(field, width: width, marksChanges: !field.isEditable) { row in
+            if field.isEditable {
+                TextCell(model: model, row: row, field: field)
+            } else {
+                Text(field.displayText(row))
+                    .frame(maxWidth: .infinity, alignment: field.isTrailingAligned ? .trailing : .leading)
+            }
+        }
+    }
+
+    private func numberColumn(_ field: LotField) -> some TableColumnContent<LotRow, BrickLink.LotComparator> {
+        column(field, width: field.kind == .integer ? 84 : 80, marksChanges: !field.isEditable) { row in
+            if field.isEditable {
+                NumberCell(model: model, row: row, field: field)
+            } else {
+                Text(field.number(row) ?? 0, format: field.numberFormat(priceDigits: model.priceFractionDigits))
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+}
+
+/// The color's name with a swatch.
+struct ColorLabel: View {
+    let lot: BrickLink.Lot
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if lot.color?.rgb != nil {
+                ColorSwatch(color: lot.color)
+            }
+            Text(lot.colorName)
+        }
+    }
+}

@@ -1,0 +1,73 @@
+# BrickStock
+
+Multiplatform SwiftUI app (iOS, iPadOS, macOS 27). Core logic, models and App Intents live in
+**BrickStoreKit** (`../BrickStoreKit`, local package) — put non-UI code there, not here.
+
+Reference: the Qt app [rgriebl/brickstore](https://github.com/rgriebl/brickstore) (GPL-3), checked out read-only at
+`../BrickStore` if present. Port features, not its widget structure. This repo is public: no secrets, account data or
+personal paths in commits.
+
+## Design
+
+- `WindowGroup` + `NavigationSplitView`, not `DocumentGroup`: most inventories come from the
+  BrickLink account (store inventory, orders, wanted lists, carts). Local inventories are `.bsx`
+  files in the app's iCloud Documents folder, listed in the sidebar. Each open inventory owns an `UndoManager`.
+- Mac: `WindowGroup(for: InventoryID.self)` opens an inventory in its own window; the MCP server
+  (`MCPService` from BrickStoreKit) runs only in the Mac app (`#if os(macOS)`): owned by `BrickStockApp`, off by default,
+  Settings > Assistants (`MCPSettingsView`) sets enabled/port/permissions, `AppSettings.applyMCPSettings` applies them.
+  Sandbox: `ENABLE_INCOMING_NETWORK_CONNECTIONS` (network.server).
+- No document-era vocabulary: inventories autosave (no Save; a failed save is a quiet status-bar state). File menu =
+  Open… / Duplicate / Export…. One Open (`WindowModel.open`, also `onOpenURL` and drops on the window) takes
+  `BrickLink.ImportFormat`s: `.bsx` opens in place — outside the library it's a security-scoped `RecentFiles` entry
+  listed in the sidebar's Library with an external marker (Remove from Library; no Open Recent) — BrickLink XML becomes a
+  library inventory, CSV/TSV goes through `ImportTool` first. Importing into an inventory = drop/paste onto its lots
+  (`lotImportDestination`). Duplicate (`Workspace.duplicate`, "Name copy"; "Duplicate to Library" for BrickLink sources)
+  continues with the copy; Export… = `fileExporter` of `ExportFile` (.bsx / BrickLink XML / CSV).
+- Undo: Edit > Undo/Redo (`AppCommands`) target the focused `InventoryDocument`'s UndoManager, not the window's.
+  Window-level panels and selection live in `WindowModel`, exposed to commands via `focusedSceneValue`.
+- Lots: `InventoryViewModel` (per shown inventory) caches filtered/sorted rows keyed on `InventoryDocument.revision`; `LotTable`
+  (regular) and `LotList` (compact) share cells (`LotCells.swift`, commit-on-submit), context menu and `LotEditor`.
+  Filtering = scope bar (`BrickLink.LotScope`: All/Changed/Needs Attention/Excluded, counts, empty ones hidden, opens on All)
+  + plain search over `Filter.textFields`; field filters are tokens (suggestions, "Filter by This Color"). `field:value` still parses.
+  `BrickLink.Status` (BSX) has no picker: Exclude/Extra are toggles (`statusToggle`), excluded rows dimmed, no Exclude on the
+  BrickLink store; the `.status` column is the unnamed `LotIndicator` (conflict > not in catalog > changed), tags via `LotTags`.
+- Purpose (`BrickLink.InventoryPurpose`: Store/Collection/Build/Purchase, `InventoryPurpose.swift`) only changes defaults:
+  per-purpose `LotTable` column layout (Store keeps the old `lotTableColumns` key), `LotEditor` sections + More Fields,
+  `PurposeActions` in the toolbar, `PurposeStatisticsText`. Changed from the title menu (local inventories only; BrickLink
+  sources take theirs from the source). Build/Purchase use `Lot.have` (Have/Need, Received).
+- Pricing (`Pricing.swift`): one `BrickLink.PricingStrategy` (`@AppStorage(AppSettings.pricingStrategy)`, Settings > Pricing)
+  drives Add Items' suggested price (empty Price field = suggestion), the inspector's Suggested/Use, and Apply Suggested Prices
+  (⇧⌘G). Store inventories run `BrickLink.MarketCheck` off-main on cached guides only → status-bar hint +
+  `LotSubset.priceCheck`.
+- Bulk edits: field changes are direct — cells and the inspector's multi-selection fields (`SelectionFields`, mixed =
+  "Multiple") take values or relative entries (`BrickLink.NumberEntry`: "+10%", "×2" → `InventoryEdit.enter`). Edits with
+  options (`EditTools.swift`: Consolidate, Suggested Prices, Tier Prices, Spread Cost, Currency) open a
+  `ToolPopover` over the lots; its preview's `proposedLots`/`removedLots` → `InventoryViewModel.proposal` → `shownRows`,
+  tinted in place until Apply. They're Edit-menu / context / More-menu items — no Tools menu.
+- Catalog browser (`ItemBrowser` + `ItemBrowserModel`, `ColorChooser`): shared by Add Items (`AddItemsView`) and Change
+  Item/Color (`CatalogSheet.swift`, routed via `InventoryViewModel.catalogTask`). Search runs over `Workspace.catalogIndex()`
+  off-main; the search field keeps focus while ↑/↓ move the selection. Layout adapts to the sheet's width, not the platform.
+  `PartOutView` (items with an inventory): Add Items' Add Parts… adds the parts; the lots' Part Out… (`catalogTask`) replaces them.
+- BrickLink: sidebar section shows a sign-in prompt until there's a token (`SignInView`; `AccountSettingsView` = Mac Settings
+  scene / iOS sidebar sheet). Store Inventory = `InventoryDetail(.brickLink(.store))`. Orders, Carts and
+  Wanted Lists are list columns (`SidebarItem.listSection`): signed in, they make the window three columns (`ContentView.splitView`:
+  sidebar | `OrdersView`/`CartsView`/`WantedListsView` (Sort menu) | `SourceDetail` of `WindowModel.selectedSource` — an order's
+  `OrderView`, a cart's/list's lots; `compactColumn` drives the collapsed stack). `brickLinkInventory(_:model:)` adds upload (`UploadSheet`: change summary → pasteboard XML for
+  mass update + mass upload, in batches of 1,000 unless turned off (`Upload.batches`), browser → on return `Workspace.syncStore()` re-downloads and clears what BrickLink has; no honor system),
+  changed-lots review, Duplicate to Library. Refresh (⌘R = `FocusedValues.refreshAction`, pull-to-refresh, on open/foreground when
+  >15 min old) = `Workspace.refresh`: the store three-way merges (never discards; result + conflicts in the status bar via
+  `RefreshStatusView`, conflicts in the inspector via `ConflictSection`); read-only sources are replaced, saved to Library first if edited.
+- Orders Received opens on To Do (`OrdersView`, `Workspace.fulfillmentQueue()`: To Pick → To Ship → Waiting for Payment,
+  oldest first; refreshes reach back to the oldest queued order); All Orders = a list (Sort and Filter menu). The selected order shows `OrderView`
+  (one page: summary + lots + payment/totals; next step = primary toolbar action; Open as Inventory pushes the lot table).
+  The page only shows picked state; picking is the `PickingView` sheet over it (by location, big rows); `workspace.pickProgress` (iCloud KVS, per order ID) — all picked = "Picked" (local).
+  BrickLink has no order-status API for the token (upstream can't either): Packed/Shipped = Open on BrickLink.
+  `OrderAlerts` (opt-in, Settings > General): 15-min check while running + `BGAppRefreshTask` on iOS → notification for
+  new received orders; icon badge = orders to pick or ship (same as the sidebar badge).
+- Icons: SF Symbols only. Standard actions (undo, copy, save, print, zoom…) get system commands and
+  their built-in symbols — don't hand-pick icons for them. Country flags are emoji.
+- App Intents: intents/entities come from BrickStoreKit (`BrickStoreKitAppIntents`); `AppIntents.swift` here holds the
+  package include + `BrickStockShortcuts`. `workspace.registerForAppIntents()` runs in `App.init`; `ContentView` shows
+  `workspace.requestedInventory` (OpenIntent/Spotlight) and refreshes Spotlight + shortcut parameters when the library changes.
+- One code path across platforms; ask before forking per platform.
+- Out of scope: LDraw 3D rendering, the part scanner, user scripts.

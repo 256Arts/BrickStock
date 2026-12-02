@@ -1,0 +1,152 @@
+import BrickStoreKit
+import SwiftUI
+
+/// The lots at compact width (iPhone): picture, name, color, condition, quantity and price; tap to edit.
+struct LotList: View {
+    @Bindable var model: InventoryViewModel
+
+    var body: some View {
+        List(model.shownRows, selection: $model.selection) { row in
+            LotListRow(row: row, format: model.currencyFormat, tracksHave: model.document.purpose.tracksHave)
+                .excludedAppearance(row.lot)
+                .removedByProposal(model.isRemovedByProposal(row.id))
+                .swipeActions {
+                    Button("Delete", systemImage: "trash", role: .destructive) { model.delete([row.id]) }
+                }
+                .swipeActions(edge: .leading) {
+                    if model.canToggleExclude([row.id]) {
+                        let isExcluded = model.isExcluded([row.id])
+                        Button(isExcluded ? "Include" : "Exclude", systemImage: isExcluded ? "eye" : "eye.slash") {
+                            model.set(\.status, to: isExcluded ? .include : .exclude, field: .status, for: [row.id])
+                        }
+                        .tint(.gray)
+                    }
+                }
+        }
+        .lotContextMenu(model)
+        .accessibilityIdentifier("Lots")
+    }
+}
+
+private struct LotListRow: View {
+    let row: LotRow
+    let format: FloatingPointFormatStyle<Double>.Currency
+    /// Build and Purchase: "have/need" instead of the quantity.
+    let tracksHave: Bool
+    @AppStorage(PictureSize.storageKey) private var pictureSize = PictureSize.medium.rawValue
+
+    var body: some View {
+        let size = (PictureSize(rawValue: pictureSize) ?? .medium).listSize
+        HStack(spacing: 12) {
+            LotPicture(item: row.lot.item, color: row.lot.color)
+                .frame(width: size.width, height: size.height)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.lot.itemName.isEmpty ? row.lot.itemID : row.lot.itemName)
+                    .lineLimit(2)
+                HStack(spacing: 4) {
+                    LotIndicator(row: row)
+                    LotTags(lot: row.lot)
+                    Text("\(Text(row.lot.condition.title)) · \(row.lot.colorName)")
+                        .lineLimit(1)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                if tracksHave {
+                    Text(verbatim: "\(row.lot.have.formatted())/\(row.lot.quantity.formatted())")
+                        .foregroundStyle(row.lot.isMissingItems ? AnyShapeStyle(.primary) : AnyShapeStyle(.green))
+                } else {
+                    Text(row.lot.quantity, format: .number)
+                        .foregroundStyle(row.lot.quantity <= 0 ? .red : .primary)
+                }
+                Text(row.lot.price, format: format)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .monospacedDigit()
+        }
+    }
+}
+
+extension View {
+    /// Context menu for selected lots; the primary action (double-click, or tap at compact width) edits a lot.
+    func lotContextMenu(_ model: InventoryViewModel) -> some View {
+        contextMenu(forSelectionType: BrickLink.Lot.ID.self) { ids in
+            LotMenuItems(model: model, ids: ids)
+        } primaryAction: { ids in
+            if ids.count == 1, let id = ids.first { model.editing = .init(id: id) }
+        }
+        .onKeyPress(.delete) {
+            guard !model.selection.isEmpty else { return .ignored }
+            model.delete(model.selection)
+            return .handled
+        }
+    }
+}
+
+private struct LotMenuItems: View {
+    let model: InventoryViewModel
+    let ids: Set<BrickLink.Lot.ID>
+
+    var body: some View {
+        if !ids.isEmpty {
+            if ids.count == 1, let id = ids.first {
+                Button("Edit Lot…", systemImage: "pencil") { model.editing = .init(id: id) }
+            }
+            if ids.count == 1, let id = ids.first, let lot = model.row(for: id)?.lot {
+                FilterMenuItems(model: model, lot: lot)
+                Divider()
+            }
+            Button("Change Item…", systemImage: "square.on.square.dashed") { model.catalogTask = .changeItem(ids) }
+            Button("Change Color…", systemImage: "paintpalette") { model.catalogTask = .changeColor(ids) }
+                .disabled(!model.canChangeColor(of: ids))
+            if model.canPartOut(ids) {
+                Button("Part Out…", systemImage: "square.grid.3x3") { model.catalogTask = .partOut(ids) }
+            }
+            Divider()
+            if model.canToggleExclude(ids) {
+                Toggle("Exclude", systemImage: "eye.slash", isOn: model.statusToggle(.exclude, for: ids))
+            }
+            Picker("Condition", selection: binding(\.condition, field: .condition)) {
+                ForEach(BrickLink.Condition.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+            }
+            Picker("Stockroom", selection: binding(\.stockroom, field: .stockroom)) {
+                ForEach(BrickLink.Stockroom.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+            }
+            Divider()
+            EditToolButtons(model: model, ids: ids)
+            Divider()
+            Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(ids) }
+            Button("Delete", systemImage: "trash", role: .destructive) { model.delete(ids) }
+        }
+    }
+
+    /// The shared value of the lots (none when mixed); setting applies it to all of them.
+    private func binding<Value: Hashable>(_ keyPath: WritableKeyPath<BrickLink.Lot, Value>, field: LotField) -> Binding<Value?> {
+        Binding {
+            let values = Set(model.document.inventory.lots.lazy.filter { ids.contains($0.id) }.map { $0[keyPath: keyPath] })
+            return values.count == 1 ? values.first : nil
+        } set: { value in
+            if let value { model.set(keyPath, to: value, field: field, for: ids) }
+        }
+    }
+}
+
+/// Narrow the lots to those like this one: added as search tokens, not typed syntax.
+private struct FilterMenuItems: View {
+    let model: InventoryViewModel
+    let lot: BrickLink.Lot
+
+    var body: some View {
+        Button("Filter by This Item", systemImage: "line.3.horizontal.decrease") {
+            model.addFilters([BrickLink.Filter(field: .itemID, comparison: .is, expression: lot.itemID)])
+        }
+        .disabled(lot.itemID.isEmpty)
+        Button("Filter by This Color", systemImage: "line.3.horizontal.decrease") {
+            model.addFilters([BrickLink.Filter(field: .color, comparison: .is, expression: lot.colorName)])
+        }
+        .disabled(lot.colorName.isEmpty)
+    }
+}

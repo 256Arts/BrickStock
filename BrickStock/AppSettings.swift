@@ -1,0 +1,89 @@
+import BrickStoreKit
+import Foundation
+
+/// Preference keys (`@AppStorage` in views, `UserDefaults` elsewhere) and the values they hold.
+enum AppSettings {
+    static let defaultCurrency = "defaultCurrency"
+    static let defaultCondition = "defaultCondition"
+    static let priceGuideVAT = "priceGuide.vat"
+    static let priceGuideMaxAge = "priceGuide.maxAgeDays"
+    /// `BrickLink.PricingStrategy` (JSON): Add Items' suggested price, the market check and Apply Suggested Prices.
+    static let pricingStrategy = "pricing.strategy"
+    /// Percent from the suggested price at which the market check flags a lot; 0 turns the check off.
+    static let marketCheckThreshold = "pricing.marketCheckThreshold"
+    static let pictureMaxAge = "pictures.maxAgeDays"
+    static let printTemplate = "print.template"
+    static let mcpEnabled = "mcp.enabled"
+    /// Notify about new received orders and badge the app icon (`OrderAlerts`); off until turned on.
+    static let newOrderNotifications = "orders.notifications"
+    /// Upload Changes splits more than `BrickLink.Upload.defaultBatchSize` lots into batches; on until turned off.
+    static let uploadInBatches = "upload.inBatches"
+    /// The picking sheet (`PickingView`) hides lots once they're picked; off until turned on.
+    static let pickingHidesPicked = "picking.hidesPicked"
+    static let mcpPort = "mcp.port"
+    static let mcpPermissions = "mcp.permissions"
+
+    /// `MCPPermissions` raw value: catalog and inventory reading, until the user allows more.
+    static let defaultMCPPermissions = 0x03
+
+    static let defaultPriceGuideMaxAge = Int(BrickLink.PriceGuideCache.defaultUpdateInterval / 86_400)
+    static let defaultMarketCheckThreshold = 25
+    static let defaultPictureMaxAge = Int(BrickLink.PictureCache.defaultUpdateInterval / 86_400)
+
+    /// The currency of new inventories: the chosen one, else the system's.
+    static var newInventoryCurrency: String? {
+        let code = UserDefaults.standard.string(forKey: defaultCurrency) ?? ""
+        return code.isEmpty ? nil : code
+    }
+
+    #if os(macOS)
+    /// Starts, restarts or stops the MCP server to match the preferences.
+    @MainActor
+    static func applyMCPSettings(to service: MCPService) {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: mcpEnabled) else { return service.stop() }
+        let port = defaults.object(forKey: mcpPort) as? Int ?? Int(MCPService.defaultPort)
+        let permissions = MCPPermissions(rawValue: defaults.object(forKey: mcpPermissions) as? Int ?? defaultMCPPermissions)
+        service.start(port: UInt16(min(max(port, validMCPPorts.lowerBound), validMCPPorts.upperBound)), permissions: permissions)
+    }
+
+    /// Unprivileged ports, as in BrickStore.
+    static let validMCPPorts = 1025 ... 65535
+    #endif
+
+    /// Pushes the cache age preferences into the caches.
+    @MainActor
+    static func applyCacheSettings(to workspace: Workspace) async {
+        let defaults = UserDefaults.standard
+        let guides = defaults.object(forKey: priceGuideMaxAge) as? Int ?? defaultPriceGuideMaxAge
+        let pictures = defaults.object(forKey: pictureMaxAge) as? Int ?? defaultPictureMaxAge
+        await workspace.pictures.setUpdateInterval(TimeInterval(max(1, pictures)) * 86_400)
+        await workspace.priceGuides()?.setUpdateInterval(TimeInterval(max(1, guides)) * 86_400)
+    }
+}
+
+// String-backed storage for the enums BrickStoreKit doesn't give raw values.
+
+extension BrickLink.Condition: @retroactive RawRepresentable {
+    public init?(rawValue: String) {
+        switch rawValue {
+        case "new": self = .new
+        case "used": self = .used
+        default: return nil
+        }
+    }
+
+    public var rawValue: String { self == .new ? "new" : "used" }
+}
+
+/// One `@AppStorage` value. BrickStoreKit's synthesized `Codable` does the coding (no recursion through `rawValue`).
+nonisolated extension BrickLink.PricingStrategy: @retroactive RawRepresentable {
+    public init?(rawValue: String) {
+        guard let value = try? JSONDecoder().decode(Self.self, from: Data(rawValue.utf8)) else { return nil }
+        self = value
+    }
+
+    public var rawValue: String {
+        (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    }
+}
