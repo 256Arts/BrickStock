@@ -34,7 +34,7 @@ private struct BrickLinkInventoryModifier: ViewModifier {
             }
             .sheet(isPresented: $isPicking) {
                 if case let .wantedList(id) = source {
-                    PickingView(pickID: "wanted-\(id)", heading: document.title, lots: document.inventory.lots)
+                    PickingView(pickID: "wanted-\(id)", heading: document.title, countsHave: true, lots: document.inventory.lots)
                 }
             }
             .sheet(item: $upload) { request in

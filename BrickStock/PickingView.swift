@@ -10,6 +10,8 @@ struct PickingView: View {
     /// "Order #123" or a wanted list's name.
     let heading: String
     let currencyCode: String
+    /// Wanted lists: units already filled (`Lot.have`) count as picked.
+    var countsHave = false
     /// In the order's own order: a lot's position is its key in `PickProgress`.
     let lots: [BrickLink.Lot]
     @Environment(Workspace.self) private var workspace
@@ -20,7 +22,8 @@ struct PickingView: View {
         self.init(pickID: order.id, heading: String(localized: "Order #\(order.id)"), currencyCode: order.currencyCode, lots: lots)
     }
 
-    init(pickID: String, heading: String, currencyCode: String = "USD", lots: [BrickLink.Lot]) {
+    init(pickID: String, heading: String, currencyCode: String = "USD", countsHave: Bool = false, lots: [BrickLink.Lot]) {
+        self.countsHave = countsHave
         self.pickID = pickID
         self.heading = heading
         self.currencyCode = currencyCode
@@ -44,8 +47,8 @@ struct PickingView: View {
     }
 
     var body: some View {
-        let picked = progress.picked(in: pickID)
-        let isComplete = progress.isComplete(pickID)
+        let picked = progress.picked(in: pickID).union(lots.indices.filter { have(at: $0) >= lots[$0].quantity && countsHave })
+        let isComplete = !lots.isEmpty && picked.count >= lots.count
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12, pinnedViews: .sectionHeaders) {
@@ -126,13 +129,15 @@ struct PickingView: View {
     private func card(_ position: Int) -> some View {
         let lot = lots[position]
         let count = Binding {
-            progress.count(at: position, quantity: lot.quantity, in: pickID)
+            max(progress.count(at: position, quantity: lot.quantity, in: pickID), min(have(at: position), lot.quantity))
         } set: {
             progress.setCount(max(0, $0), of: lot.quantity, at: position, in: pickID, lotCount: lots.count)
         }
         return PickLotCard(lot: lot, count: count, layout: layout)
             .accessibilityIdentifier("pickLot.\(position)")
     }
+
+    private func have(at position: Int) -> Int { countsHave ? max(lots[position].have, 0) : 0 }
 
     private func progressBar(picked: Set<Int>, isComplete: Bool) -> some View {
         VStack(spacing: 6) {
