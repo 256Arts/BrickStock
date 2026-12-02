@@ -18,6 +18,7 @@ private struct BrickLinkInventoryModifier: ViewModifier {
     @Environment(WindowModel.self) private var window
     @Environment(\.openURL) private var openURL
     @State private var upload: UploadSheet.Request?
+    @State private var isPicking = false
 
     private var document: InventoryDocument { model.document }
 
@@ -30,6 +31,11 @@ private struct BrickLinkInventoryModifier: ViewModifier {
             .task(id: document.state) { await refreshIfStale() }
             .onReceive(NotificationCenter.default.publisher(for: .appDidBecomeActive)) { _ in
                 Task { await refreshIfStale() }
+            }
+            .sheet(isPresented: $isPicking) {
+                if case let .wantedList(id) = source {
+                    PickingView(pickID: "wanted-\(id)", heading: document.title, lots: document.inventory.lots)
+                }
             }
             .sheet(item: $upload) { request in
                 UploadSheet(request: request) {
@@ -52,7 +58,11 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                 .badge(changed)
                 .help("Upload the changed lots to your BrickLink store")
                 .disabled(document.state != .ready || changed == 0)
-            case .order, .cart, .wantedList:
+            case .wantedList:
+                Button("Pick", systemImage: "checklist") { isPicking = true }
+                    .help("Check lots off as you pick them")
+                    .disabled(document.state != .ready || document.inventory.lots.isEmpty)
+            case .order, .cart:
                 EmptyView()
             }
         } moreItems: {

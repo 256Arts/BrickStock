@@ -5,12 +5,27 @@ import SwiftUI
 /// each row one big tap target that checks the lot off. Progress is per order and synced through
 /// iCloud (`PickProgress`), so closing the sheet — or switching devices — never loses picks.
 struct PickingView: View {
-    let order: BrickLink.Order
+    /// The key picks are stored under: an order's ID, or `wanted-<id>` for a wanted list.
+    let pickID: String
+    /// "Order #123" or a wanted list's name.
+    let heading: String
+    let currencyCode: String
     /// In the order's own order: a lot's position is its key in `PickProgress`.
     let lots: [BrickLink.Lot]
     @Environment(Workspace.self) private var workspace
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.pickingHidesPicked) private var hidesPicked = false
+
+    init(order: BrickLink.Order, lots: [BrickLink.Lot]) {
+        self.init(pickID: order.id, heading: String(localized: "Order #\(order.id)"), currencyCode: order.currencyCode, lots: lots)
+    }
+
+    init(pickID: String, heading: String, currencyCode: String = "USD", lots: [BrickLink.Lot]) {
+        self.pickID = pickID
+        self.heading = heading
+        self.currencyCode = currencyCode
+        self.lots = lots
+    }
 
     private var progress: PickProgress { workspace.pickProgress }
 
@@ -29,8 +44,8 @@ struct PickingView: View {
     }
 
     var body: some View {
-        let picked = progress.picked(in: order.id)
-        let isComplete = progress.isComplete(order.id)
+        let picked = progress.picked(in: pickID)
+        let isComplete = progress.isComplete(pickID)
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12, pinnedViews: .sectionHeaders) {
@@ -50,14 +65,14 @@ struct PickingView: View {
             .overlay {
                 if hidesPicked, isComplete {
                     ContentUnavailableView("All Lots Picked", systemImage: "checkmark.circle",
-                                           description: Text("Order #\(order.id) is ready to ship."))
+                                           description: Text("\(heading) is ready."))
                 }
             }
             .animation(.default, value: hidesPicked ? picked : [])
             .sensoryFeedback(.selection, trigger: picked)
             .sensoryFeedback(.success, trigger: isComplete) { _, complete in complete }
             .safeAreaBar(edge: .bottom) { progressBar(picked: picked, isComplete: isComplete) }
-            .navigationTitle(Text("Pick Order #\(order.id)"))
+            .navigationTitle(Text("Pick \(heading)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -84,7 +99,7 @@ struct PickingView: View {
 
     /// Prints the lots in the pick-list layout, whichever layout the screen is showing.
     private func printPickList() {
-        var job = PrintJob(title: "Order #\(order.id)", currencyCode: order.currencyCode,
+        var job = PrintJob(title: heading, currencyCode: currencyCode,
                            template: .pickList, paper: .default, lots: lots)
         let cache = workspace.pictures
         Task { @MainActor in
@@ -111,9 +126,9 @@ struct PickingView: View {
     private func card(_ position: Int) -> some View {
         let lot = lots[position]
         let count = Binding {
-            progress.count(at: position, quantity: lot.quantity, in: order.id)
+            progress.count(at: position, quantity: lot.quantity, in: pickID)
         } set: {
-            progress.setCount(max(0, $0), of: lot.quantity, at: position, in: order.id, lotCount: lots.count)
+            progress.setCount(max(0, $0), of: lot.quantity, at: position, in: pickID, lotCount: lots.count)
         }
         return PickLotCard(lot: lot, count: count, layout: layout)
             .accessibilityIdentifier("pickLot.\(position)")
@@ -134,8 +149,8 @@ struct PickingView: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
-                if !progress.picked(in: order.id).isEmpty || progress.entry(for: order.id)?.partial != nil {
-                    Button("Reset Picks", systemImage: "arrow.counterclockwise", role: .destructive) { progress.reset(order.id) }
+                if !progress.picked(in: pickID).isEmpty || progress.entry(for: pickID)?.partial != nil {
+                    Button("Reset Picks", systemImage: "arrow.counterclockwise", role: .destructive) { progress.reset(pickID) }
                         .labelStyle(.iconOnly)
                 }
             }
