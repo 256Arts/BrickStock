@@ -345,7 +345,7 @@ private struct OrderDetailsSections: View {
             amount("Grand Total", order.grandTotal, always: true)
                 .fontWeight(.semibold)
             if let payment {
-                Text(payment).foregroundStyle(.secondary)
+                LabeledContent("Payment", value: payment)
             }
         }
         .textSelection(.enabled)
