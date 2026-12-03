@@ -193,12 +193,18 @@ private struct OrderSummarySection: View {
                         Text(verbatim: "\(flagEmoji(order.countryCode)) \(order.otherParty)")
                             .font(.title2)
                             .fontWeight(.semibold)
-                        Text(verbatim: "#\(order.id)")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                            .contextMenu {
-                                Button("Copy", systemImage: "doc.on.doc") { Pasteboard.copy("#\(order.id)") }
-                            }
+                        Button { Pasteboard.copy("#\(order.id)") } label: {
+                            Text(verbatim: "#\(order.id)")
+                                .font(.title3)
+                                .foregroundStyle(.secondary)
+                                .textSelection(.disabled)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Copy Order Number")
+                        .contextMenu {
+                            Button("Copy", systemImage: "doc.on.doc") { Pasteboard.copy("#\(order.id)") }
+                        }
                     }
                     summary.foregroundStyle(.secondary)
                     if let updated = order.lastUpdated {
@@ -212,9 +218,6 @@ private struct OrderSummarySection: View {
                         .font(.title2)
                         .fontWeight(.semibold)
                         .monospacedDigit()
-                    if let payment {
-                        Text(payment).foregroundStyle(.secondary)
-                    }
                     HStack(spacing: 4) {
                         Text(order.status.localizedName).foregroundStyle(order.status.tint)
                         if isPicked, order.kind == .received {
@@ -245,12 +248,7 @@ private struct OrderSummarySection: View {
         return order.kind == .received ? Text("Received \(date)") : Text("Placed \(date)")
     }
 
-    /// "PayPal (onsite) (paid in CAD)".
-    private var payment: String? {
-        guard !order.paymentType.isEmpty else { return nil }
-        guard !order.paymentCurrencyCode.isEmpty else { return order.paymentType }
-        return String(localized: "\(order.paymentType) (paid in \(order.paymentCurrencyCode))")
-    }
+
 
     @ViewBuilder
     private var address: some View {
@@ -317,6 +315,13 @@ private struct OrderDetailsSections: View {
 
     private var currency: FloatingPointFormatStyle<Double>.Currency { .currency(code: order.currencyCodeOrUSD) }
 
+    /// "PayPal (onsite) (Paid in CAD)".
+    private var payment: String? {
+        guard !order.paymentType.isEmpty else { return nil }
+        guard !order.paymentCurrencyCode.isEmpty else { return order.paymentType }
+        return String(localized: "\(order.paymentType) (Paid in \(order.paymentCurrencyCode))")
+    }
+
     /// VAT charged by the seller (or else by BrickLink), and the rounded rate it implies.
     private var vat: (amount: Double, percent: Double) {
         let amount = order.vatChargeSeller != 0 ? order.vatChargeSeller : order.vatChargeBrickLink
@@ -343,6 +348,9 @@ private struct OrderDetailsSections: View {
             }
             amount("Grand Total", order.grandTotal, always: true)
                 .fontWeight(.semibold)
+            if let payment {
+                Text(payment).foregroundStyle(.secondary)
+            }
         }
         .textSelection(.enabled)
 
