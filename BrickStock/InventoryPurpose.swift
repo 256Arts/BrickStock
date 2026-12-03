@@ -145,22 +145,13 @@ private struct BuildProgressMenu: View {
     @Bindable var model: InventoryViewModel
 
     var body: some View {
-        let progress = model.document.inventory.haveProgress
         Menu {
-            Section("^[\(progress.have) of \(progress.need) part](inflect: true)") {
-                Toggle("Show Missing Parts Only", systemImage: "line.3.horizontal.decrease", isOn: missingOnly)
-            }
+            Toggle("Show Missing Parts Only", isOn: missingOnly)
         } label: {
-            Label {
-                Text(progress.fraction, format: .percent.precision(.fractionLength(0)))
-            } icon: {
-                Image(systemName: progress.isComplete ? "checkmark.circle.fill" : "circle.dashed")
-            }
-            .labelStyle(.titleAndIcon)
-            .monospacedDigit()
+            Image(systemName: "line.3.horizontal.decrease")
         }
-        .help("Have/Need")
-        .accessibilityLabel(Text("Build Progress"))
+        .help("Filter")
+        .accessibilityLabel(Text("Filter"))
     }
 
     private var missingOnly: Binding<Bool> {
