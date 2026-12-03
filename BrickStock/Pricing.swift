@@ -41,10 +41,11 @@ nonisolated extension BrickLink.PricingStrategy.Rounding {
             Self.usesCents(currencyCode) ? String(localized: "Nearest Cent")
                 : String(localized: "Nearest \(Self.minorUnit(currencyCode).formatted())")
         case .roundNumber: String(localized: "Round Numbers")
+        case .endingInFourOrNine: String(localized: "Round Ending in 4 or 9")
+        case .endingInFiveOrZero: String(localized: "Round Ending in 5 or 0")
         case .endingInNine:
             Self.usesCents(currencyCode)
                 ? String(localized: "Ending in 9¢") : String(localized: "Ending in 9")
-        case .endingInFourOrNine: String(localized: "Round Ending in 4 or 9")
         }
     }
 }
@@ -126,11 +127,19 @@ struct ModifyingStatusView: View {
     var body: some View {
         if let request = model.editTool {
             let isShowing: Bool = if case .modifying = model.subset { true } else { false }
+            // Only lots the open edit would actually change (a lot already at the new value doesn't count).
+            let changed: Set<BrickLink.Lot.ID> = model.proposal.map {
+                request.lots.intersection(Set($0.proposedLots.keys).union($0.removedLots))
+            } ?? request.lots
             HStack(spacing: 6) {
-                Label("Modifying ^[\(request.lots.count) lot](inflect: true)", systemImage: "pencil.circle")
-                    .foregroundStyle(.orange)
+                Label {
+                    Text("Modifying ^[\(changed.count) lot](inflect: true)")
+                } icon: {
+                    Image(systemName: "circle.fill").imageScale(.small)
+                }
+                .foregroundStyle(.orange)
                 Button(isShowing ? "Show All" : "Show") {
-                    model.subset = isShowing ? nil : .modifying(request.lots)
+                    model.subset = isShowing ? nil : .modifying(changed)
                 }
                 .buttonStyle(.borderless)
             }
