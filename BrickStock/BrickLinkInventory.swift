@@ -19,6 +19,7 @@ private struct BrickLinkInventoryModifier: ViewModifier {
     @Environment(\.openURL) private var openURL
     @State private var upload: UploadSheet.Request?
     @State private var isPicking = false
+    @State private var confirmsDiscard = false
 
     private var document: InventoryDocument { model.document }
 
@@ -52,12 +53,34 @@ private struct BrickLinkInventoryModifier: ViewModifier {
             switch source {
             case .store:
                 let changed = document.lotChanges.total
-                Button("Upload Changes", systemImage: "arrow.up") {
+                let icon = model.refreshStatus.error != nil ? "bolt.horizontal.icloud"
+                    : changed == 0 ? "checkmark.icloud" : "icloud.and.arrow.up"
+                Menu {
+                    Button("Discard Changes", systemImage: "arrow.uturn.backward", role: .destructive) {
+                        confirmsDiscard = true
+                    }
+                    .disabled(changed == 0)
+                } label: {
+                    Label("Upload Changes", systemImage: icon)
+                } primaryAction: {
+                    guard changed > 0 else { return }
                     upload = .init(inventory: document.inventory, database: workspace.database.database)
                 }
                 .badge(changed)
-                .help("Upload the changed lots to your BrickLink store")
-                .disabled(document.state != .ready || changed == 0)
+                .help(model.refreshStatus.error != nil ? "Couldn’t reach BrickLink"
+                      : changed == 0 ? "Your store inventory is up to date" : "Upload the changed lots to your BrickLink store")
+                .disabled(document.state != .ready)
+                .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                    Button("Discard Changes", role: .destructive) {
+                        Task {
+                            do { try await workspace.download(.store) } catch {
+                                model.refreshStatus.error = error.localizedDescription
+                            }
+                        }
+                    }
+                } message: {
+                    Text("This replaces your ^[\(changed) changed lot](inflect: true) with what’s on BrickLink. You can’t undo this.")
+                }
             case .wantedList:
                 Button("Pick", systemImage: "checklist") { isPicking = true }
                     .help("Check lots off as you pick them")

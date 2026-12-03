@@ -85,7 +85,7 @@ struct PricingStrategyFields: View {
                     .monospacedDigit()
                     .numberEntry()
                 Text(verbatim: "%").foregroundStyle(.secondary)
-                Stepper("Adjust By", value: $strategy.adjustment, in: -90 ... 900, step: 5)
+                Stepper("Adjust By", value: $strategy.adjustment, in: -90 ... 900, step: 1)
                     .labelsHidden()
             }
         }
