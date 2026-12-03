@@ -34,8 +34,13 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                 Task { await refreshIfStale() }
             }
             .sheet(isPresented: $isPicking) {
-                if case let .wantedList(id) = source {
+                switch source {
+                case let .wantedList(id):
                     PickingView(pickID: "wanted-\(id)", heading: document.title, countsHave: true, lots: document.inventory.lots)
+                case .allWantedLists:
+                    PickingView(pickID: "wanted-all", heading: document.title, countsHave: true, lots: document.inventory.lots)
+                default:
+                    EmptyView()
                 }
             }
             .sheet(item: $upload) { request in
@@ -81,8 +86,8 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                 } message: {
                     Text("This replaces your ^[\(changed) changed lot](inflect: true) with what’s on BrickLink. You can’t undo this.")
                 }
-            case .wantedList:
-                Button("Pick", systemImage: "checklist") { isPicking = true }
+            case .wantedList, .allWantedLists:
+                Button { isPicking = true } label: { Text("Pick") }
                     .help("Check lots off as you pick them")
                     .disabled(document.state != .ready || document.inventory.lots.isEmpty)
             case .order, .cart:

@@ -44,7 +44,7 @@ extension InventoryViewModel {
         if case let .brickLink(source) = document.id {
             switch source {
             case .store: break
-            case .wantedList: return [.consolidate]
+            case .wantedList, .allWantedLists: return [.consolidate]
             case .order, .cart: return []
             }
         }

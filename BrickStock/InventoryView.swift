@@ -167,7 +167,7 @@ struct InventoryView: View {
         case let .brickLink(.wantedList(id)):
             guard let list = account.wantedLists.value?.first(where: { $0.id == id }) else { return Text(verbatim: "") }
             return Text("\(list.filled.formatted(.percent.precision(.fractionLength(0)))) filled")
-        case .library, .recent:
+        case .library, .recent, .brickLink(.allWantedLists):
             return Text("^[\(document.inventory.lots.count) lot](inflect: true)")
         }
     }

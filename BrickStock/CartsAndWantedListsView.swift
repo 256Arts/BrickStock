@@ -138,14 +138,21 @@ struct WantedListsView: View {
 
     var body: some View {
         let lists = (account.wantedLists.value ?? []).sorted(by: sort.areInIncreasingOrder)
-        List(lists, selection: $window.selectedWantedList) { list in
-            WantedListRow(list: list)
+        List(selection: $window.selectedSource) {
+            if !lists.isEmpty {
+                Label("All Wanted Lists", systemImage: "heart.text.square")
+                    .fontWeight(.medium)
+                    .tag(BrickLink.Source.allWantedLists)
+            }
+            ForEach(lists) { list in
+                WantedListRow(list: list).tag(BrickLink.Source.wantedList(list.id))
+            }
         }
         // Multi-line rows: macOS lists otherwise keep single-line row heights.
         .environment(\.defaultMinListRowHeight, 44)
-        .contextMenu(forSelectionType: BrickLink.WantedList.ID.self) { ids in
-            if ids.count == 1, let id = ids.first {
-                SourceMenuItems(source: .wantedList(id), window: window)
+        .contextMenu(forSelectionType: BrickLink.Source.self) { sources in
+            if sources.count == 1, let source = sources.first {
+                SourceMenuItems(source: source, window: window)
             }
         }
         .overlay {

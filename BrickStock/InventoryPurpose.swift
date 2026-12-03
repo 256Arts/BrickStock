@@ -36,7 +36,7 @@ extension LotField {
         case .collection:
             [.status, .picture, .itemID, .description, .condition, .color, .quantity, .price, .comments].contains(self)
         case .build:
-            [.status, .picture, .itemID, .description, .condition, .color, .have, .quantity, .comments].contains(self)
+            [.status, .picture, .itemID, .description, .condition, .color, .have, .quantity, .remarks].contains(self)
         case .purchase:
             [.status, .picture, .itemID, .description, .condition, .color, .have, .quantity, .price, .total, .comments].contains(self)
         }
@@ -149,8 +149,6 @@ private struct BuildProgressMenu: View {
         Menu {
             Section("^[\(progress.have) of \(progress.need) part](inflect: true)") {
                 Toggle("Show Missing Parts Only", systemImage: "line.3.horizontal.decrease", isOn: missingOnly)
-                Button("Mark as Complete", systemImage: "checkmark.circle") { model.markHaveComplete(model.actionTargets) }
-                    .disabled(progress.isComplete)
             }
         } label: {
             Label {
@@ -213,11 +211,18 @@ struct HaveCell: View {
     var body: some View {
         HStack(spacing: 4) {
             NumberCell(model: model, row: row, field: .have, applyToSelection: applyToSelection)
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .opacity(row.lot.isMissingItems ? 0 : 1)
-                .accessibilityHidden(row.lot.isMissingItems)
-                .accessibilityLabel(Text("Complete"))
+            if row.lot.have > row.lot.quantity {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .help("You have more than you need")
+                    .accessibilityLabel(Text("More than needed"))
+            } else {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .opacity(row.lot.isMissingItems ? 0 : 1)
+                    .accessibilityHidden(row.lot.isMissingItems)
+                    .accessibilityLabel(Text("Complete"))
+            }
         }
     }
 }

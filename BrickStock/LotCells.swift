@@ -22,7 +22,13 @@ extension LotField {
 }
 
 extension BrickLink.Condition {
-    var title: LocalizedStringKey { self == .new ? "New" : "Used" }
+    var title: LocalizedStringKey {
+        switch self {
+        case .new: "New"
+        case .used: "Used"
+        case .any: "Any"
+        }
+    }
 }
 
 extension BrickLink.SubCondition {

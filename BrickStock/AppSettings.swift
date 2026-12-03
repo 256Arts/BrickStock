@@ -65,11 +65,12 @@ extension BrickLink.Condition: @retroactive RawRepresentable {
         switch rawValue {
         case "new": self = .new
         case "used": self = .used
+        case "any": self = .any
         default: return nil
         }
     }
 
-    public var rawValue: String { self == .new ? "new" : "used" }
+    public var rawValue: String { actionValue }
 }
 
 /// One `@AppStorage` value. BrickStoreKit's synthesized `Codable` does the coding (no recursion through `rawValue`).
