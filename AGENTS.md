@@ -37,12 +37,12 @@ personal paths in commits.
   sources take theirs from the source). Build/Purchase use `Lot.have` (Have/Need, Received).
 - Pricing (`Pricing.swift`): one `BrickLink.PricingStrategy` (`@AppStorage(AppSettings.pricingStrategy)`, Settings > Pricing)
   drives Add Items' suggested price (empty Price field = suggestion), the inspector's Suggested/Use, and Apply Suggested Prices
-  (⇧⌘G). Store inventories run `BrickLink.MarketCheck` off-main on cached guides only → status-bar hint +
+  (⇧⌘G). Its `Rounding` patterns use the inventory currency's minor unit and fall back to it past a 10% change. Store inventories run `BrickLink.MarketCheck` off-main on cached guides only → status-bar hint +
   `LotSubset.priceCheck`.
 - Bulk edits: field changes are direct — cells and the inspector's multi-selection fields (`SelectionFields`, mixed =
   "Multiple") take values or relative entries (`BrickLink.NumberEntry`: "+10%", "×2" → `InventoryEdit.enter`). Edits with
   options (`EditTools.swift`: Consolidate, Suggested Prices, Tier Prices, Spread Cost, Currency) open a
-  `ToolPopover` over the lots; its preview's `proposedLots`/`removedLots` → `InventoryViewModel.proposal` → `shownRows`,
+  `ToolPanel` in the inspector (not a sheet: it'd hide the preview; not a popover: menus give it no anchor; Consolidate/Spread Cost need 2+ lots); its preview's `proposedLots`/`removedLots` → `InventoryViewModel.proposal` → `shownRows`,
   tinted in place until Apply. They're Edit-menu / context / More-menu items — no Tools menu.
 - Catalog browser (`ItemBrowser` + `ItemBrowserModel`, `ColorChooser`): shared by Add Items (`AddItemsView`) and Change
   Item/Color (`CatalogSheet.swift`, routed via `InventoryViewModel.catalogTask`). Search runs over `Workspace.catalogIndex()`

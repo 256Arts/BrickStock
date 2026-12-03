@@ -75,10 +75,10 @@ struct EditToolButtons: View {
     var body: some View {
         button("Consolidate Lots…", systemImage: "arrow.triangle.merge", .consolidate)
             .keyboardShortcut("k", modifiers: [.shift, .command])
+        button("Spread Cost…", systemImage: "divide", .spreadCost)
         button("Apply Suggested Prices…", systemImage: "tag", .applySuggestedPrices)
             .keyboardShortcut("g", modifiers: [.shift, .command])
         button("Set Tier Prices…", systemImage: "list.number", .tierPrices)
-        button("Spread Cost…", systemImage: "divide", .spreadCost)
         button("Change Currency…", systemImage: "dollarsign.arrow.trianglehead.counterclockwise.rotate.90", .changeCurrency)
     }
 
@@ -108,7 +108,10 @@ struct EditToolView: View {
         }
         .presentationDetents([.medium, .large])
         .id(request.id)
-        .onDisappear { model.proposal = nil }
+        .onDisappear {
+            model.proposal = nil
+            if case .modifying = model.subset { model.subset = nil }
+        }
     }
 }
 
@@ -403,11 +406,12 @@ private struct ConsolidateTool: View {
     }()
 
     private enum Destination: CaseIterable {
-        case first, last, lowestIndex, highestIndex
+        case first, last, highestQuantity, lowestIndex, highestIndex
         var title: LocalizedStringKey {
             switch self {
-            case .first: "Topmost in Table"
-            case .last: "Bottommost in Table"
+            case .first: "Highest in Current Table Sort"
+            case .last: "Lowest in Current Table Sort"
+            case .highestQuantity: "Highest Quantity"
             case .lowestIndex: "Lowest Original Position"
             case .highestIndex: "Highest Original Position"
             }
@@ -416,6 +420,7 @@ private struct ConsolidateTool: View {
             switch self {
             case .first: .first
             case .last: .last
+            case .highestQuantity: .highestQuantity
             case .lowestIndex: .lowestIndex
             case .highestIndex: .highestIndex
             }

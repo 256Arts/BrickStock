@@ -24,7 +24,7 @@ struct BrickStockTests {
     }
 
     @Test func pricingStrategyStoresAsOneSetting() {
-        let strategy = BrickLink.PricingStrategy(time: .current, price: .average, adjustment: 12.5, rounding: .fiveCents, minimumPrice: 0.03)
+        let strategy = BrickLink.PricingStrategy(time: .current, price: .average, adjustment: 12.5, rounding: .endingInNine, minimumPrice: 0.03)
         #expect(BrickLink.PricingStrategy(rawValue: strategy.rawValue) == strategy)
         #expect(BrickLink.PricingStrategy(rawValue: "garbage") == nil)
         #expect(strategy.summary.contains("+12.5%"))

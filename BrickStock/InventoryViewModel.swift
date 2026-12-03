@@ -76,6 +76,8 @@ final class InventoryViewModel {
         case missing
         /// Lots the market check flagged ("Show" in the status bar).
         case priceCheck(Set<BrickLink.Lot.ID>)
+        /// The lots an open bulk edit modifies ("Show" in the status bar).
+        case modifying(Set<BrickLink.Lot.ID>)
     }
 
     struct RefreshStatus {
@@ -186,7 +188,7 @@ final class InventoryViewModel {
         let counts = BrickLink.LotScope.Counts(rows, purpose: scope.purpose)
         if scope.scope != .all { rows.removeAll { !scope.scope.contains($0, purpose: scope.purpose) } }
         switch subset {
-        case let .changedOnBrickLink(ids), let .priceCheck(ids): rows.removeAll { !ids.contains($0.id) }
+        case let .changedOnBrickLink(ids), let .priceCheck(ids), let .modifying(ids): rows.removeAll { !ids.contains($0.id) }
         case .conflicts: rows.removeAll { $0.conflict == nil }
         case .missing: rows.removeAll { !$0.lot.isMissingItems }
         case nil: break

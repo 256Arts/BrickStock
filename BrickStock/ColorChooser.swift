@@ -93,7 +93,7 @@ struct ColorChooser: View {
     }
 
     private func matches(_ color: BrickLink.Color) -> Bool {
-        filter.isEmpty || color.name.localizedStandardContains(filter)
+        filter.isEmpty || color.name.containsWordPrefix(filter)
     }
 
     private func move(by offset: Int, in colors: [BrickLink.Color]) {

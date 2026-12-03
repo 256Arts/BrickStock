@@ -361,9 +361,10 @@ struct AddLotPanel: View {
 
     /// The strategy's price from the loaded guide (only this item and color's: the loader keeps the last one while loading).
     private var suggestedPrice: Double? {
+        let code = model.document.inventory.currencyCode
         guard let guide = priceGuide.guide, guide.key == guideKey?.applyingVAT(vat),
-              let rate = workspace.exchangeRates.rate(for: model.document.inventory.currencyCode) else { return nil }
-        return strategy.price(from: guide, condition: form.condition, currencyRate: rate)
+              let rate = workspace.exchangeRates.rate(for: code) else { return nil }
+        return strategy.price(from: guide, condition: form.condition, currencyRate: rate, currencyCode: code)
     }
 
     /// Pinned below the form so adding never needs scrolling: the last addition, Consolidate, and Add.

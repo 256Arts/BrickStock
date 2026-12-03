@@ -23,10 +23,11 @@ nonisolated extension BrickLink.PriceGuide.PriceType {
 nonisolated extension BrickLink.PricingStrategy.Rounding {
     var title: String {
         switch self {
-        case .tenthOfCent: String(localized: "Tenth of a Cent")
-        case .cent: String(localized: "Cent")
-        case .fiveCents: String(localized: "5 Cents")
-        case .tenCents: String(localized: "10 Cents")
+        case .exact: String(localized: "None")
+        case .minorUnit: String(localized: "Nearest Cent")
+        case .roundNumber: String(localized: "Round Numbers")
+        case .endingInNine: String(localized: "Ending in 9")
+        case .endingInFourOrNine: String(localized: "Ending in 4 or 9")
         }
     }
 }
@@ -68,7 +69,7 @@ struct PricingStrategyFields: View {
                     .labelsHidden()
             }
         }
-        Picker("Round To", selection: $strategy.rounding) {
+        Picker("Rounding", selection: $strategy.rounding) {
             ForEach(BrickLink.PricingStrategy.Rounding.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         LabeledContent("Minimum Price") {
@@ -189,7 +190,7 @@ struct MarketCheckStatusView: View {
         case below: AttributedString(localized: "^[\(total) lot](inflect: true) priced below market")
         case above: AttributedString(localized: "^[\(total) lot](inflect: true) priced above market")
         case unpriced: AttributedString(localized: "^[\(total) lot](inflect: true) without a price")
-        default: AttributedString(localized: "^[\(total) lot](inflect: true) priced off market")
+        default: AttributedString()
         }
     }
 
@@ -199,7 +200,28 @@ struct MarketCheckStatusView: View {
 
     /// Whether there's anything to show (the status bar adds a separator after it).
     static func isShown(for model: InventoryViewModel) -> Bool {
-        !(model.marketCheck?.flags.isEmpty ?? true) || isShowingFlagged(model)
+        isShowingFlagged(model)
+    }
+}
+
+/// “Modifying 14 lots · Show” in orange while a bulk edit is open in the inspector.
+struct ModifyingStatusView: View {
+    let model: InventoryViewModel
+
+    static func isShown(for model: InventoryViewModel) -> Bool { model.editTool != nil }
+
+    var body: some View {
+        if let request = model.editTool {
+            let isShowing: Bool = if case .modifying = model.subset { true } else { false }
+            HStack(spacing: 6) {
+                Label("Modifying ^[\(request.lots.count) lot](inflect: true)", systemImage: "pencil.circle")
+                    .foregroundStyle(.orange)
+                Button(isShowing ? "Show All" : "Show") {
+                    model.subset = isShowing ? nil : .modifying(request.lots)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
     }
 }
 
@@ -217,7 +239,7 @@ struct SuggestedPriceSection: View {
     var body: some View {
         let code = model.document.inventory.currencyCode
         if let rate = workspace.exchangeRates.rate(for: code),
-           let suggested = strategy.price(from: guide, condition: lot.condition, currencyRate: rate) {
+           let suggested = strategy.price(from: guide, condition: lot.condition, currencyRate: rate, currencyCode: code) {
             let deviation = threshold > 0 && model.document.purpose == .store
                 ? BrickLink.MarketCheck.deviation(price: lot.price, suggested: suggested, threshold: Double(threshold)) : nil
             let isCurrent = abs(suggested - lot.price) < 0.0005

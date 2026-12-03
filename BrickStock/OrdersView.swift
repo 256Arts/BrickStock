@@ -62,7 +62,7 @@ struct OrdersView: View {
 
     private func matchesSearch(_ order: BrickLink.Order) -> Bool {
         let query = searchText.trimmingCharacters(in: .whitespaces)
-        return query.isEmpty || order.id.localizedStandardContains(query) || order.otherParty.localizedStandardContains(query)
+        return query.isEmpty || order.id.containsWordPrefix(query) || order.otherParty.containsWordPrefix(query)
     }
 
     var body: some View {

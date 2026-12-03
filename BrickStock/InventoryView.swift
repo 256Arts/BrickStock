@@ -216,6 +216,10 @@ private struct StatusBar: View {
                 MarketCheckStatusView(model: model)
                 Divider().frame(height: 12)
             }
+            if ModifyingStatusView.isShown(for: model) {
+                ModifyingStatusView(model: model)
+                Divider().frame(height: 12)
+            }
             if let error = model.document.saveError {
                 Label("Couldn’t save: \(error)", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
@@ -331,11 +335,11 @@ struct FilterSuggestions: View {
         var colors: [String] = [], items: [String] = []
         for row in rows where colors.count < 3 || items.count < 3 {
             let color = row.lot.colorName, item = row.lot.itemID
-            if colors.count < 3, !color.isEmpty, color.localizedCaseInsensitiveContains(word), !colors.contains(color) {
+            if colors.count < 3, !color.isEmpty, color.containsWordPrefix(word), !colors.contains(color) {
                 colors.append(color)
             }
             if items.count < 3, !item.isEmpty, !items.contains(item),
-               item.localizedCaseInsensitiveContains(word) || row.lot.itemName.localizedCaseInsensitiveContains(word) {
+               item.containsWordPrefix(word) || row.lot.itemName.containsWordPrefix(word) {
                 items.append(item)
             }
         }
