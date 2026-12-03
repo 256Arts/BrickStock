@@ -6,9 +6,9 @@ import SwiftUI
 /// in the search field (clear it there or choose Any).
 struct LotFilterBar: View {
     @Bindable var model: InventoryViewModel
-    @State private var values: [LotField: [String]] = [:]
+    @State private var values: [LotField: [Option]] = [:]
 
-    nonisolated static let fields: [LotField] = [.itemType, .condition, .color, .category, .remarks]
+    nonisolated static let fields: [LotField] = [.itemType, .category, .condition, .color, .remarks]
 
     var body: some View {
         HStack(spacing: 8) {
@@ -29,12 +29,16 @@ struct LotFilterBar: View {
         .accessibilityIdentifier("LotFilterBar")
     }
 
-    private func picker(_ field: LotField, options: [String]) -> some View {
+    private func picker(_ field: LotField, options: [Option]) -> some View {
         Picker(field.title, selection: selection(field)) {
-            Text("Any \(field.title)").tag(String?.none)
+            Text(field.title).tag(String?.none)
             Divider()
-            ForEach(options, id: \.self) { Text($0).tag(String?.some($0)) }
+            ForEach(options) { option in
+                LabeledContent(option.value) { Text(option.count, format: .number) }
+                    .tag(String?.some(option.value))
+            }
         }
+        .labelsHidden()
         .pickerStyle(.menu)
         .fixedSize()
     }
@@ -51,13 +55,24 @@ struct LotFilterBar: View {
         }
     }
 
+    struct Option: Identifiable, Sendable {
+        let value: String
+        let count: Int
+        var id: String { value }
+    }
+
     @concurrent
-    private static func values(in inventory: BrickLink.Inventory) async -> [LotField: [String]] {
+    private static func values(in inventory: BrickLink.Inventory) async -> [LotField: [Option]] {
         let rows = inventory.rows(matching: [])
-        var result: [LotField: [String]] = [:]
+        var result: [LotField: [Option]] = [:]
         for field in fields {
-            let texts = Set(rows.lazy.map { field.displayText($0) }.filter { !$0.isEmpty })
-            result[field] = texts.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            var counts: [String: Int] = [:]
+            for row in rows {
+                let text = field.displayText(row)
+                if !text.isEmpty { counts[text, default: 0] += 1 }
+            }
+            result[field] = counts.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+                .map { Option(value: $0.key, count: $0.value) }
         }
         return result
     }
