@@ -10,7 +10,6 @@ enum AppSettings {
     /// `BrickLink.PricingStrategy` (JSON): Add Items' suggested price, the market check and Apply Suggested Prices.
     static let pricingStrategy = "pricing.strategy"
     /// Percent from the suggested price at which the market check flags a lot; 0 turns the check off.
-    static let marketCheckThreshold = "pricing.marketCheckThreshold"
     static let pictureMaxAge = "pictures.maxAgeDays"
     static let mcpEnabled = "mcp.enabled"
     /// Notify about new received orders and badge the app icon (`OrderAlerts`); off until turned on.
@@ -26,7 +25,6 @@ enum AppSettings {
     static let defaultMCPPermissions = 0x03
 
     static let defaultPriceGuideMaxAge = Int(BrickLink.PriceGuideCache.defaultUpdateInterval / 86_400)
-    static let defaultMarketCheckThreshold = 25
     static let defaultPictureMaxAge = Int(BrickLink.PictureCache.defaultUpdateInterval / 86_400)
 
     /// The currency of new inventories: the chosen one, else the system's.

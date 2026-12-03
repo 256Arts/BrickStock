@@ -124,11 +124,8 @@ private struct PricingSettings: View {
 private struct PricingSections: View {
     @Environment(Workspace.self) private var workspace
     @AppStorage(AppSettings.pricingStrategy) private var strategy = BrickLink.PricingStrategy()
-    @AppStorage(AppSettings.marketCheckThreshold) private var threshold = AppSettings.defaultMarketCheckThreshold
     @AppStorage(AppSettings.priceGuideVAT) private var vat = BrickLink.VatType.excluded
     @AppStorage(AppSettings.priceGuideMaxAge) private var maxAge = AppSettings.defaultPriceGuideMaxAge
-
-    private static let thresholds = [10, 25, 50, 100]
 
     var body: some View {
         Section {
@@ -137,20 +134,6 @@ private struct PricingSections: View {
             Text("Suggested Prices")
         } footer: {
             Text("Add Items fills in this price, and Apply Suggested Prices sets it on lots. It comes from the price guide for the lot’s condition, converted from US dollars; without data for the chosen period, the other one is used.")
-        }
-
-        Section {
-            Picker("Flag Prices Off By More Than", selection: $threshold) {
-                Text("Don’t Check").tag(0)
-                if threshold != 0, !Self.thresholds.contains(threshold) {
-                    Text((Double(threshold) / 100).formatted(.percent)).tag(threshold)
-                }
-                ForEach(Self.thresholds, id: \.self) { Text((Double($0) / 100).formatted(.percent)).tag($0) }
-            }
-        } header: {
-            Text("Market Check")
-        } footer: {
-            Text("Store inventories point out lots without a price, or priced this far from the suggested price, using the price guides already downloaded.")
         }
 
         Section {

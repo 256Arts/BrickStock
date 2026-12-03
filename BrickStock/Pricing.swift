@@ -26,8 +26,8 @@ nonisolated extension BrickLink.PricingStrategy.Rounding {
         case .exact: String(localized: "None")
         case .minorUnit: String(localized: "Nearest Cent")
         case .roundNumber: String(localized: "Round Numbers")
-        case .endingInNine: String(localized: "Ending in 9")
-        case .endingInFourOrNine: String(localized: "Ending in 4 or 9")
+        case .endingInNine: String(localized: "Ending in 9¢")
+        case .endingInFourOrNine: String(localized: "Round Numbers Ending in 4 or 9")
         }
     }
 }
@@ -72,6 +72,7 @@ struct PricingStrategyFields: View {
         Picker("Rounding", selection: $strategy.rounding) {
             ForEach(BrickLink.PricingStrategy.Rounding.allCases, id: \.self) { Text($0.title).tag($0) }
         }
+        Toggle("Exclude Lots with Comments", isOn: $strategy.excludesCommentedLots)
         LabeledContent("Minimum Price") {
             // 0 shows as "None".
             TextField("Minimum Price", value: Binding { strategy.minimumPrice > 0 ? strategy.minimumPrice : nil }
@@ -100,16 +101,19 @@ extension View {
 // MARK: - Market check
 
 extension InventoryViewModel {
-    /// Whether this inventory gets a market check: Store inventories, unless it's turned off.
-    func checksMarket(threshold: Int) -> Bool {
-        document.purpose == .store && threshold > 0 && document.state == .ready
+    /// How far (percent) a price may be from the suggested one before it's flagged.
+    static let marketCheckThreshold = 25
+
+    /// Whether this inventory gets a market check: Store inventories.
+    var checksMarket: Bool {
+        document.purpose == .store && document.state == .ready
     }
 
     /// Re-runs the market check from the cached price guides (off the main actor).
-    func updateMarketCheck(strategy: BrickLink.PricingStrategy, threshold: Int, vatType: BrickLink.VatType, workspace: Workspace) async {
-        guard checksMarket(threshold: threshold) else { marketCheck = nil; return }
+    func updateMarketCheck(strategy: BrickLink.PricingStrategy, vatType: BrickLink.VatType, workspace: Workspace) async {
+        guard checksMarket else { marketCheck = nil; return }
         guard let cache = await workspace.priceGuides() else { return }
-        let check = await document.marketCheck(strategy: strategy, threshold: Double(threshold), vatType: vatType,
+        let check = await document.marketCheck(strategy: strategy, threshold: Double(Self.marketCheckThreshold), vatType: vatType,
                                                priceGuides: cache, exchangeRates: workspace.exchangeRates)
         guard !Task.isCancelled else { return }
         marketCheck = check
@@ -121,7 +125,6 @@ private struct MarketCheckUpdater: ViewModifier {
     let model: InventoryViewModel
     @Environment(Workspace.self) private var workspace
     @AppStorage(AppSettings.pricingStrategy) private var strategy = BrickLink.PricingStrategy()
-    @AppStorage(AppSettings.marketCheckThreshold) private var threshold = AppSettings.defaultMarketCheckThreshold
     @AppStorage(AppSettings.priceGuideVAT) private var vat = BrickLink.VatType.excluded
     @State private var hasChecked = false
 
@@ -129,14 +132,13 @@ private struct MarketCheckUpdater: ViewModifier {
         var revision: Int
         var purpose: BrickLink.InventoryPurpose
         var strategy: BrickLink.PricingStrategy
-        var threshold: Int
         var vat: BrickLink.VatType
         var rate: Double?
     }
 
     func body(content: Content) -> some View {
         let document = model.document
-        content.task(id: Inputs(revision: document.revision, purpose: document.purpose, strategy: strategy, threshold: threshold,
+        content.task(id: Inputs(revision: document.revision, purpose: document.purpose, strategy: strategy,
                                 vat: vat, rate: workspace.exchangeRates.rate(for: document.inventory.currencyCode))) {
             // Typing a run of prices shouldn't re-check after every one.
             if hasChecked {
@@ -144,7 +146,7 @@ private struct MarketCheckUpdater: ViewModifier {
                 guard !Task.isCancelled else { return }
             }
             hasChecked = true
-            await model.updateMarketCheck(strategy: strategy, threshold: threshold, vatType: vat, workspace: workspace)
+            await model.updateMarketCheck(strategy: strategy, vatType: vat, workspace: workspace)
         }
     }
 }
@@ -234,14 +236,14 @@ struct SuggestedPriceSection: View {
     let guide: BrickLink.PriceGuide?
     @Environment(Workspace.self) private var workspace
     @AppStorage(AppSettings.pricingStrategy) private var strategy = BrickLink.PricingStrategy()
-    @AppStorage(AppSettings.marketCheckThreshold) private var threshold = AppSettings.defaultMarketCheckThreshold
 
     var body: some View {
         let code = model.document.inventory.currencyCode
         if let rate = workspace.exchangeRates.rate(for: code),
            let suggested = strategy.price(from: guide, condition: lot.condition, currencyRate: rate, currencyCode: code) {
-            let deviation = threshold > 0 && model.document.purpose == .store
-                ? BrickLink.MarketCheck.deviation(price: lot.price, suggested: suggested, threshold: Double(threshold)) : nil
+            let deviation = model.checksMarket && !(strategy.excludesCommentedLots && !lot.comments.isEmpty)
+                ? BrickLink.MarketCheck.deviation(price: lot.price, suggested: suggested,
+                                                  threshold: Double(InventoryViewModel.marketCheckThreshold)) : nil
             let isCurrent = abs(suggested - lot.price) < 0.0005
             Section {
                 LabeledContent("Suggested") {
