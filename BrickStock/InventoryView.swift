@@ -113,7 +113,6 @@ struct InventoryView: View {
                 .safeAreaBar(edge: .bottom) {
                     StatusBar(model: model)
                 }
-                .marketCheck(model)
                 .inspector(isPresented: inspectorIsPresented) {
                     if let tool = model.editTool {
                         EditToolView(model: model, request: tool)
@@ -210,10 +209,6 @@ private struct StatusBar: View {
         HStack {
             if case .brickLink = model.document.id, RefreshStatusView.isShown(for: model) {
                 RefreshStatusView(model: model)
-                Divider().frame(height: 12)
-            }
-            if MarketCheckStatusView.isShown(for: model) {
-                MarketCheckStatusView(model: model)
                 Divider().frame(height: 12)
             }
             if ModifyingStatusView.isShown(for: model) {

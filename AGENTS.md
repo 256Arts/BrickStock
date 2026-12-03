@@ -37,8 +37,7 @@ personal paths in commits.
   sources take theirs from the source). Build/Purchase use `Lot.have` (Have/Need, Received).
 - Pricing (`Pricing.swift`): one `BrickLink.PricingStrategy` (`@AppStorage(AppSettings.pricingStrategy)`, Settings > Pricing)
   drives Add Items' suggested price (empty Price field = suggestion), the inspector's Suggested/Use, and Apply Suggested Prices
-  (⇧⌘G). Its `Rounding` patterns use the inventory currency's minor unit and fall back to it past a 10% change. Store inventories run `BrickLink.MarketCheck` off-main on cached guides only → status-bar hint +
-  `LotSubset.priceCheck`.
+  (⇧⌘G). Its `Rounding` patterns use the inventory currency's minor unit and fall back to it past a 10% change.
 - Bulk edits: field changes are direct — cells and the inspector's multi-selection fields (`SelectionFields`, mixed =
   "Multiple") take values or relative entries (`BrickLink.NumberEntry`: "+10%", "×2" → `InventoryEdit.enter`). Edits with
   options (`EditTools.swift`: Consolidate, Suggested Prices, Tier Prices, Spread Cost, Currency) open a

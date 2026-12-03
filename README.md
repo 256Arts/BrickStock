@@ -15,8 +15,7 @@ uses BrickStore's catalog database, so the two work side by side.
 - **Store sync**: refreshes merge with your local edits and show conflicts instead of overwriting them
 - **Orders**: a to-do queue (to pick, to ship, awaiting payment), a picking sheet sorted by location,
   and optional new-order notifications
-- **Pricing**: price guides, one suggested-pricing strategy, bulk edits such as "+10%", and a
-  market check for store lots priced off the market
+- **Pricing**: price guides, one suggested-pricing strategy, and bulk edits such as "+10%"
 - **Catalog browser** for adding items, changing item or color, and parting out sets
 - **Import and export**: `.bsx`, BrickLink XML and CSV
 - **Shortcuts and Spotlight** through App Intents, plus an optional local MCP server on Mac for AI assistants

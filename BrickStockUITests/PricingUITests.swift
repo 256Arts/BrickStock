@@ -1,7 +1,7 @@
 import XCTest
 
 /// Pricing strategy: Apply Suggested Prices (⇧⌘G) previews the strategy on the selected lots, with the notable
-/// changes, and can be cancelled; Settings has a Pricing tab with the strategy and market check. Attaches screenshots.
+/// changes, and can be cancelled; Settings has a Pricing tab with the strategy. Attaches screenshots.
 /// Runs against the throwaway demo library (`-screenshotMode`).
 @MainActor
 final class PricingUITests: XCTestCase {

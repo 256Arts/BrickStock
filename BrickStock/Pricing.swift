@@ -22,15 +22,29 @@ nonisolated extension BrickLink.PriceGuide.PriceType {
 
 nonisolated extension BrickLink.PricingStrategy.Rounding {
     /// `currencyCode` decides whether “9¢” makes sense: only currencies whose minor unit is written as a cent.
+    private static func usesCents(_ currencyCode: String) -> Bool {
+        ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "MXN"].contains(currencyCode.uppercased())
+    }
+
+    /// 1 for yen, 0.01 for euros, 0.001 for dinars.
+    private static func minorUnit(_ currencyCode: String) -> Double {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = currencyCode
+        return pow(10, -Double(formatter.maximumFractionDigits))
+    }
+
     func title(currencyCode: String) -> String {
         switch self {
         case .exact: String(localized: "None")
-        case .minorUnit: String(localized: "Nearest Cent")
+        case .minorUnit:
+            Self.usesCents(currencyCode) ? String(localized: "Nearest Cent")
+                : String(localized: "Nearest \(Self.minorUnit(currencyCode).formatted())")
         case .roundNumber: String(localized: "Round Numbers")
         case .endingInNine:
-            ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "MXN"].contains(currencyCode.uppercased())
+            Self.usesCents(currencyCode)
                 ? String(localized: "Ending in 9¢") : String(localized: "Ending in 9")
-        case .endingInFourOrNine: String(localized: "Round Numbers Ending in 4 or 9")
+        case .endingInFourOrNine: String(localized: "Round Ending in 4 or 9")
         }
     }
 }
@@ -103,114 +117,6 @@ extension View {
     }
 }
 
-// MARK: - Market check
-
-extension InventoryViewModel {
-    /// How far (percent) a price may be from the suggested one before it's flagged.
-    static let marketCheckThreshold = 25
-
-    /// Whether this inventory gets a market check: Store inventories.
-    var checksMarket: Bool {
-        document.purpose == .store && document.state == .ready
-    }
-
-    /// Re-runs the market check from the cached price guides (off the main actor).
-    func updateMarketCheck(strategy: BrickLink.PricingStrategy, vatType: BrickLink.VatType, workspace: Workspace) async {
-        guard checksMarket else { marketCheck = nil; return }
-        guard let cache = await workspace.priceGuides() else { return }
-        let check = await document.marketCheck(strategy: strategy, threshold: Double(Self.marketCheckThreshold), vatType: vatType,
-                                               priceGuides: cache, exchangeRates: workspace.exchangeRates)
-        guard !Task.isCancelled else { return }
-        marketCheck = check
-    }
-}
-
-/// Keeps `InventoryViewModel.marketCheck` current as lots, the strategy or exchange rates change.
-private struct MarketCheckUpdater: ViewModifier {
-    let model: InventoryViewModel
-    @Environment(Workspace.self) private var workspace
-    @AppStorage(AppSettings.pricingStrategy) private var strategy = BrickLink.PricingStrategy()
-    @AppStorage(AppSettings.priceGuideVAT) private var vat = BrickLink.VatType.excluded
-    @State private var hasChecked = false
-
-    private struct Inputs: Hashable {
-        var revision: Int
-        var purpose: BrickLink.InventoryPurpose
-        var strategy: BrickLink.PricingStrategy
-        var vat: BrickLink.VatType
-        var rate: Double?
-    }
-
-    func body(content: Content) -> some View {
-        let document = model.document
-        content.task(id: Inputs(revision: document.revision, purpose: document.purpose, strategy: strategy,
-                                vat: vat, rate: workspace.exchangeRates.rate(for: document.inventory.currencyCode))) {
-            // Typing a run of prices shouldn't re-check after every one.
-            if hasChecked {
-                try? await Task.sleep(for: .milliseconds(400))
-                guard !Task.isCancelled else { return }
-            }
-            hasChecked = true
-            await model.updateMarketCheck(strategy: strategy, vatType: vat, workspace: workspace)
-        }
-    }
-}
-
-extension View {
-    func marketCheck(_ model: InventoryViewModel) -> some View { modifier(MarketCheckUpdater(model: model)) }
-}
-
-/// The status bar's market hint: “14 lots priced below market · Show”, then Apply Suggested Prices for them.
-struct MarketCheckStatusView: View {
-    let model: InventoryViewModel
-
-    var body: some View {
-        let check = model.marketCheck ?? BrickLink.MarketCheck()
-        let flagged = check.flaggedLots
-        let isShowing = Self.isShowingFlagged(model)
-        HStack(spacing: 6) {
-            if flagged.isEmpty {
-                Label("All lots priced", systemImage: "checkmark.circle")
-            } else {
-                Label {
-                    Text(message(check))
-                } icon: {
-                    Image(systemName: "tag").foregroundStyle(.orange)
-                }
-            }
-            Button(isShowing ? "Show All" : "Show") {
-                model.subset = isShowing ? nil : .priceCheck(flagged)
-            }
-            .buttonStyle(.borderless)
-            if isShowing, !flagged.isEmpty {
-                Button("Apply Suggested Prices…") { model.show(.applySuggestedPrices, for: flagged) }
-                    .buttonStyle(.borderless)
-                    .disabled(!model.canEditLots)
-            }
-        }
-    }
-
-    private func message(_ check: BrickLink.MarketCheck) -> AttributedString {
-        let total = check.flags.count
-        let below = check.count(.belowMarket), above = check.count(.aboveMarket), unpriced = check.count(.noPrice)
-        return switch total {
-        case below: AttributedString(localized: "^[\(total) lot](inflect: true) priced below market")
-        case above: AttributedString(localized: "^[\(total) lot](inflect: true) priced above market")
-        case unpriced: AttributedString(localized: "^[\(total) lot](inflect: true) without a price")
-        default: AttributedString()
-        }
-    }
-
-    private static func isShowingFlagged(_ model: InventoryViewModel) -> Bool {
-        if case .priceCheck = model.subset { true } else { false }
-    }
-
-    /// Whether there's anything to show (the status bar adds a separator after it).
-    static func isShown(for model: InventoryViewModel) -> Bool {
-        isShowingFlagged(model)
-    }
-}
-
 /// “Modifying 14 lots · Show” in orange while a bulk edit is open in the inspector.
 struct ModifyingStatusView: View {
     let model: InventoryViewModel
@@ -234,7 +140,7 @@ struct ModifyingStatusView: View {
 
 // MARK: - Inspector
 
-/// “Suggested $0.12 — Use” for one lot, with how far its price is off; from the loaded price guide.
+/// “Suggested $0.12 — Use” for one lot, from the loaded price guide.
 struct SuggestedPriceSection: View {
     let model: InventoryViewModel
     let lot: BrickLink.Lot
@@ -246,9 +152,6 @@ struct SuggestedPriceSection: View {
         let code = model.document.inventory.currencyCode
         if let rate = workspace.exchangeRates.rate(for: code),
            let suggested = strategy.price(from: guide, condition: lot.condition, currencyRate: rate, currencyCode: code) {
-            let deviation = model.checksMarket && !(strategy.excludesCommentedLots && !lot.comments.isEmpty)
-                ? BrickLink.MarketCheck.deviation(price: lot.price, suggested: suggested,
-                                                  threshold: Double(InventoryViewModel.marketCheckThreshold)) : nil
             let isCurrent = abs(suggested - lot.price) < 0.0005
             Section {
                 LabeledContent("Suggested") {
@@ -262,22 +165,9 @@ struct SuggestedPriceSection: View {
                             .disabled(isCurrent || !model.canEditLots)
                     }
                 }
-                if let deviation {
-                    Label(deviationText(deviation, suggested: suggested), systemImage: "tag")
-                        .foregroundStyle(.orange)
-                }
             } footer: {
                 Text(strategy.summary)
             }
-        }
-    }
-
-    private func deviationText(_ deviation: BrickLink.MarketCheck.Deviation, suggested: Double) -> String {
-        let percent = (abs(lot.price - suggested) / suggested).formatted(.percent.precision(.fractionLength(0)))
-        return switch deviation {
-        case .noPrice: String(localized: "This lot has no price.")
-        case .belowMarket: String(localized: "Priced \(percent) below the suggested price.")
-        case .aboveMarket: String(localized: "Priced \(percent) above the suggested price.")
         }
     }
 }

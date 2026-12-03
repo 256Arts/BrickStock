@@ -7,9 +7,8 @@ enum AppSettings {
     static let defaultCondition = "defaultCondition"
     static let priceGuideVAT = "priceGuide.vat"
     static let priceGuideMaxAge = "priceGuide.maxAgeDays"
-    /// `BrickLink.PricingStrategy` (JSON): Add Items' suggested price, the market check and Apply Suggested Prices.
+    /// `BrickLink.PricingStrategy` (JSON): Add Items' suggested price and Apply Suggested Prices.
     static let pricingStrategy = "pricing.strategy"
-    /// Percent from the suggested price at which the market check flags a lot; 0 turns the check off.
     static let pictureMaxAge = "pictures.maxAgeDays"
     static let mcpEnabled = "mcp.enabled"
     /// Notify about new received orders and badge the app icon (`OrderAlerts`); off until turned on.

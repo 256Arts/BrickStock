@@ -510,7 +510,7 @@ private struct SuggestedPricesTool: View {
             } header: {
                 Text("Pricing Strategy")
             } footer: {
-                Text("Also used by Add Items and the market check.")
+                Text("Also used by Add Items.")
             }
         }
         .task(id: vat) {
