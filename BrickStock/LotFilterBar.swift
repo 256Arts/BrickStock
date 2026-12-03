@@ -34,7 +34,7 @@ struct LotFilterBar: View {
             Text(field.title).tag(String?.none)
             Divider()
             ForEach(options) { option in
-                LabeledContent(option.value) { Text(option.count, format: .number) }
+                Text("\(option.value) (\(option.count))")
                     .tag(String?.some(option.value))
             }
         }
