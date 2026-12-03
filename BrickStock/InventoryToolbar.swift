@@ -48,12 +48,14 @@ struct InventoryToolbar<SourceActions: View, MoreItems: View>: ToolbarContent {
             ToolbarItemGroup(placement: .primaryAction) { PurposeActions(model: model) }
             ToolbarSpacer(.fixed, placement: .primaryAction)
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button("Add Items", systemImage: "plus") { model.catalogTask = .addItems }
-                .help("Add items from the catalog")
-                .disabled(!isReady)
+        if !model.isReadOnly {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Add Items", systemImage: "plus") { model.catalogTask = .addItems }
+                    .help("Add items from the catalog")
+                    .disabled(!isReady)
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
             Menu("More", systemImage: "ellipsis") {
                 moreItems

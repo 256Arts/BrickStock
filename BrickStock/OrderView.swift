@@ -130,13 +130,6 @@ struct OrderView: View {
             if order.kind == .received {
                 Button("Reset Picks", systemImage: "arrow.counterclockwise", role: .destructive) { progress.reset(order.id) }
                     .disabled(picked.isEmpty)
-                ShareLink(item: PickList.text(for: order, lots: lots), subject: Text("Order \(order.id)")) {
-                    Label("Share Pick List", systemImage: "square.and.arrow.up")
-                }
-                .disabled(lots.isEmpty)
-            }
-            Button("Duplicate to Library", systemImage: "plus.square.on.square") {
-                window.duplicate(.brickLink(.order(order.id)), in: workspace)
             }
             if step == .ship { openOnBrickLink(order) }
         }
@@ -196,13 +189,22 @@ private struct OrderSummarySection: View {
         Section {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: "\(flagEmoji(order.countryCode)) \(order.otherParty)")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                    Button { Pasteboard.copy(order.id) } label: { summary }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help("Copy Order Number")
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: "\(flagEmoji(order.countryCode)) \(order.otherParty)")
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                        Text(verbatim: "#\(order.id)")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .contextMenu {
+                                Button("Copy", systemImage: "doc.on.doc") { Pasteboard.copy("#\(order.id)") }
+                            }
+                    }
+                    summary.foregroundStyle(.secondary)
+                    if let updated = order.lastUpdated {
+                        Text("Last updated \(updated.localDate.formatted(date: .long, time: .omitted))")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 4) {
@@ -210,6 +212,9 @@ private struct OrderSummarySection: View {
                         .font(.title2)
                         .fontWeight(.semibold)
                         .monospacedDigit()
+                    if let payment {
+                        Text(payment).foregroundStyle(.secondary)
+                    }
                     HStack(spacing: 4) {
                         Text(order.status.localizedName).foregroundStyle(order.status.tint)
                         if isPicked, order.kind == .received {
@@ -237,9 +242,14 @@ private struct OrderSummarySection: View {
 
     private var summary: Text {
         let date = order.date.localDate.formatted(date: .long, time: .omitted)
-        return order.kind == .received
-            ? Text("#\(order.id) · Received \(date)")
-            : Text("#\(order.id) · Placed \(date)")
+        return order.kind == .received ? Text("Received \(date)") : Text("Placed \(date)")
+    }
+
+    /// "PayPal (onsite) (paid in CAD)".
+    private var payment: String? {
+        guard !order.paymentType.isEmpty else { return nil }
+        guard !order.paymentCurrencyCode.isEmpty else { return order.paymentType }
+        return String(localized: "\(order.paymentType) (paid in \(order.paymentCurrencyCode))")
     }
 
     @ViewBuilder
@@ -301,7 +311,7 @@ private struct OrderLotCell: View {
     }
 }
 
-/// Payment, the totals breakdown and the order's remarks (`OrderInformationDialog`).
+/// The totals breakdown and the order's remarks (`OrderInformationDialog`).
 private struct OrderDetailsSections: View {
     let order: BrickLink.Order
 
@@ -316,25 +326,6 @@ private struct OrderDetailsSections: View {
     }
 
     var body: some View {
-        Section("Payment") {
-            if !order.paymentType.isEmpty { LabeledContent("Method", value: order.paymentType) }
-            if !order.paymentStatus.isEmpty {
-                LabeledContent("Status") {
-                    if let day = order.paymentLastUpdated {
-                        Text("\(order.paymentStatus) (\(day.localDate, format: .dateTime.year().month().day()))")
-                    } else {
-                        Text(order.paymentStatus)
-                    }
-                }
-            }
-            LabeledContent("Currency", value: order.paymentCurrencyCode.isEmpty || order.paymentCurrencyCode == order.currencyCode
-                           ? order.currencyCode : String(localized: "\(order.currencyCode), paid in \(order.paymentCurrencyCode)"))
-            if let updated = order.lastUpdated {
-                LabeledContent("Last Updated") { Text(updated.localDate, format: .dateTime.year().month().day()) }
-            }
-        }
-        .textSelection(.enabled)
-
         Section("Totals") {
             amount("Order Total", order.orderTotal, always: true)
             amount("Shipping", order.shipping)

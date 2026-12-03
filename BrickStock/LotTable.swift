@@ -49,9 +49,13 @@ struct LotTable: View {
                     }
                 }
                 column(.condition, width: 90) { row in
-                    EnumMenu(model: model, row: row, field: .condition, keyPath: \.condition,
-                             values: BrickLink.Condition.allCases, title: \.title) {
+                    if model.isReadOnly {
                         Text(row.lot.condition.title)
+                    } else {
+                        EnumMenu(model: model, row: row, field: .condition, keyPath: \.condition,
+                                 values: BrickLink.Condition.allCases, title: \.title) {
+                            Text(row.lot.condition.title)
+                        }
                     }
                 }
                 column(.color, width: 140) { row in ColorLabel(lot: row.lot) }
@@ -83,11 +87,20 @@ struct LotTable: View {
                 numberColumn(.tierQ3)
                 numberColumn(.tierP3)
                 textColumn(.lotID, width: 80)
-                column(.retain, width: 50) { row in RetainToggle(model: model, row: row) }
+                column(.retain, width: 50) { row in
+                    if model.isReadOnly {
+                        Image(systemName: row.lot.retain ? "checkmark" : "").foregroundStyle(.secondary)
+                    } else {
+                        RetainToggle(model: model, row: row)
+                    }
+                }
                 column(.stockroom, width: 60) { row in
-                    EnumMenu(model: model, row: row, field: .stockroom, keyPath: \.stockroom,
-                             values: BrickLink.Stockroom.allCases, title: \.title) {
-                        row.lot.stockroom == .none ? Text(verbatim: "–") : Text(row.lot.stockroom.title)
+                    let label = row.lot.stockroom == .none ? Text(verbatim: "–") : Text(row.lot.stockroom.title)
+                    if model.isReadOnly {
+                        label
+                    } else {
+                        EnumMenu(model: model, row: row, field: .stockroom, keyPath: \.stockroom,
+                                 values: BrickLink.Stockroom.allCases, title: \.title) { label }
                     }
                 }
                 textColumn(.reserved, width: 90)
@@ -141,8 +154,9 @@ struct LotTable: View {
 
     /// Editable text fields get a text field; read-only ones show the display text.
     private func textColumn(_ field: LotField, width: CGFloat) -> some TableColumnContent<LotRow, BrickLink.LotComparator> {
-        column(field, width: width, marksChanges: !field.isEditable) { row in
-            if field.isEditable {
+        let isEditable = field.isEditable && !model.isReadOnly
+        return column(field, width: width, marksChanges: !isEditable) { row in
+            if isEditable {
                 TextCell(model: model, row: row, field: field)
             } else {
                 Text(field.displayText(row))
@@ -152,8 +166,9 @@ struct LotTable: View {
     }
 
     private func numberColumn(_ field: LotField) -> some TableColumnContent<LotRow, BrickLink.LotComparator> {
-        column(field, width: field.kind == .integer ? 84 : 80, marksChanges: !field.isEditable) { row in
-            if field.isEditable {
+        let isEditable = field.isEditable && !model.isReadOnly
+        return column(field, width: field.kind == .integer ? 84 : 80, marksChanges: !isEditable) { row in
+            if isEditable {
                 NumberCell(model: model, row: row, field: field)
             } else {
                 Text(field.number(row) ?? 0, format: field.numberFormat(priceDigits: model.priceFractionDigits))

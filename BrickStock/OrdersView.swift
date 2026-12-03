@@ -218,7 +218,7 @@ private struct OrderRow: View {
                 Text(verbatim: "\(flagEmoji(order.countryCode)) \(order.otherParty)")
                     .fontWeight(.medium)
                     .lineLimit(1)
-                Text("\(order.id) · \(order.localDate, format: .dateTime.year().month().day()) · ^[\(order.lotCount) lot](inflect: true)")
+                Text("#\(order.id) · \(order.localDate, format: .dateTime.year().month().day()) · ^[\(order.lotCount) lot](inflect: true)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -251,7 +251,7 @@ private struct QueueRow: View {
                     .monospacedDigit()
             }
             HStack {
-                Text("\(order.id) · \(order.localDate, format: .relative(presentation: .named))")
+                Text("#\(order.id) · \(order.localDate, format: .relative(presentation: .named))")
                 Spacer(minLength: 8)
                 Group {
                     switch step {

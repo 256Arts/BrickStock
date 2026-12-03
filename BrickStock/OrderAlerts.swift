@@ -70,7 +70,7 @@ enum OrderAlerts {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "New Order from \(order.otherParty)")
         let total = order.grandTotal.formatted(.currency(code: order.currencyCodeOrUSD))
-        content.body = String(AttributedString(localized: "Order \(order.id) · ^[\(order.lotCount) lot](inflect: true) · \(total)").characters)
+        content.body = String(AttributedString(localized: "Order #\(order.id) · ^[\(order.lotCount) lot](inflect: true) · \(total)").characters)
         content.sound = .default
         content.threadIdentifier = "orders"
         content.userInfo = ["orderID": order.id]

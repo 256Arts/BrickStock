@@ -20,6 +20,7 @@ struct InspectorView: View {
                 SelectionSummary(model: model)
             }
         }
+        .disabled(model.isReadOnly)
         .inspectorColumnWidth(min: 260, ideal: 320, max: 480)
     }
 }

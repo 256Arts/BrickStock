@@ -11,10 +11,12 @@ struct LotList: View {
                 .excludedAppearance(row.lot)
                 .removedByProposal(model.isRemovedByProposal(row.id))
                 .swipeActions {
-                    Button("Delete", systemImage: "trash", role: .destructive) { model.delete([row.id]) }
+                    if !model.isReadOnly {
+                        Button("Delete", systemImage: "trash", role: .destructive) { model.delete([row.id]) }
+                    }
                 }
                 .swipeActions(edge: .leading) {
-                    if model.canToggleExclude([row.id]) {
+                    if !model.isReadOnly, model.canToggleExclude([row.id]) {
                         let isExcluded = model.isExcluded([row.id])
                         Button(isExcluded ? "Include" : "Exclude", systemImage: isExcluded ? "eye" : "eye.slash") {
                             model.set(\.status, to: isExcluded ? .include : .exclude, field: .status, for: [row.id])
@@ -76,10 +78,10 @@ extension View {
         contextMenu(forSelectionType: BrickLink.Lot.ID.self) { ids in
             LotMenuItems(model: model, ids: ids)
         } primaryAction: { ids in
-            if ids.count == 1, let id = ids.first { model.editing = .init(id: id) }
+            if !model.isReadOnly, ids.count == 1, let id = ids.first { model.editing = .init(id: id) }
         }
         .onKeyPress(.delete) {
-            guard !model.selection.isEmpty else { return .ignored }
+            guard !model.isReadOnly, !model.selection.isEmpty else { return .ignored }
             model.delete(model.selection)
             return .handled
         }
@@ -92,6 +94,11 @@ private struct LotMenuItems: View {
 
     var body: some View {
         if !ids.isEmpty {
+            if model.isReadOnly {
+                if ids.count == 1, let id = ids.first, let lot = model.row(for: id)?.lot {
+                    FilterMenuItems(model: model, lot: lot)
+                }
+            } else {
             if ids.count == 1, let id = ids.first {
                 Button("Edit Lot…", systemImage: "pencil") { model.editing = .init(id: id) }
             }
@@ -120,6 +127,7 @@ private struct LotMenuItems: View {
             Divider()
             Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(ids) }
             Button("Delete", systemImage: "trash", role: .destructive) { model.delete(ids) }
+            }
         }
     }
 

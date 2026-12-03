@@ -94,10 +94,12 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                 EmptyView()
             }
         } moreItems: {
-            Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
-                .disabled(model.refreshStatus.isRefreshing)
-            Divider()
-            Button("Duplicate to Library", systemImage: "plus.square.on.square") { window.duplicate(.brickLink(source), in: workspace) }
+            if !model.isReadOnly {
+                Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
+                    .disabled(model.refreshStatus.isRefreshing)
+                Divider()
+                Button("Duplicate to Library", systemImage: "plus.square.on.square") { window.duplicate(.brickLink(source), in: workspace) }
+            }
             Button("Open on BrickLink", systemImage: "safari") { openURL(source.webPage) }
         }
     }

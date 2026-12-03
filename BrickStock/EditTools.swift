@@ -36,7 +36,12 @@ extension InventoryViewModel {
         return result
     }
 
-    var canEditLots: Bool { document.state == .ready }
+    /// Orders are records of what was sold: their lots can be looked at, not changed.
+    var isReadOnly: Bool {
+        if case .brickLink(.order) = document.id { true } else { false }
+    }
+
+    var canEditLots: Bool { document.state == .ready && !isReadOnly }
 
     /// The tools that make sense for this inventory: pricing tools only where lots are priced for sale, nothing
     /// for read-only BrickLink orders and carts, merging only for wanted lists.
