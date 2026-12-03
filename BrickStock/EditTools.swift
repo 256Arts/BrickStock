@@ -506,7 +506,7 @@ private struct SuggestedPricesTool: View {
             return try model.document.apply(edit)
         } content: {
             Section {
-                PricingStrategyFields(strategy: $strategy)
+                PricingStrategyFields(strategy: $strategy, currencyCode: model.document.inventory.currencyCode)
             } header: {
                 Text("Pricing Strategy")
             } footer: {

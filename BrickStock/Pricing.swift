@@ -21,12 +21,15 @@ nonisolated extension BrickLink.PriceGuide.PriceType {
 }
 
 nonisolated extension BrickLink.PricingStrategy.Rounding {
-    var title: String {
+    /// `currencyCode` decides whether “9¢” makes sense: only currencies whose minor unit is written as a cent.
+    func title(currencyCode: String) -> String {
         switch self {
         case .exact: String(localized: "None")
         case .minorUnit: String(localized: "Nearest Cent")
         case .roundNumber: String(localized: "Round Numbers")
-        case .endingInNine: String(localized: "Ending in 9¢")
+        case .endingInNine:
+            ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "MXN"].contains(currencyCode.uppercased())
+                ? String(localized: "Ending in 9¢") : String(localized: "Ending in 9")
         case .endingInFourOrNine: String(localized: "Round Numbers Ending in 4 or 9")
         }
     }
@@ -49,6 +52,8 @@ nonisolated extension BrickLink.PricingStrategy {
 /// The pricing strategy's options, shared by Settings > Pricing and Apply Suggested Prices.
 struct PricingStrategyFields: View {
     @Binding var strategy: BrickLink.PricingStrategy
+    /// The currency the prices are in (names the rounding patterns).
+    var currencyCode: String
 
     var body: some View {
         Picker("Based on", selection: $strategy.time) {
@@ -70,7 +75,7 @@ struct PricingStrategyFields: View {
             }
         }
         Picker("Rounding", selection: $strategy.rounding) {
-            ForEach(BrickLink.PricingStrategy.Rounding.allCases, id: \.self) { Text($0.title).tag($0) }
+            ForEach(BrickLink.PricingStrategy.Rounding.allCases, id: \.self) { Text($0.title(currencyCode: currencyCode)).tag($0) }
         }
         Toggle("Exclude Lots with Comments", isOn: $strategy.excludesCommentedLots)
         LabeledContent("Minimum Price") {

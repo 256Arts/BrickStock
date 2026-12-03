@@ -129,7 +129,7 @@ private struct PricingSections: View {
 
     var body: some View {
         Section {
-            PricingStrategyFields(strategy: $strategy)
+            PricingStrategyFields(strategy: $strategy, currencyCode: Locale.current.currency?.identifier ?? "USD")
         } header: {
             Text("Suggested Prices")
         } footer: {
