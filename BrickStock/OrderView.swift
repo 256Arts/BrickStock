@@ -127,10 +127,6 @@ struct OrderView: View {
             }
         }
         ToolbarItemGroup(placement: .secondaryAction) {
-            if order.kind == .received {
-                Button("Reset Picks", systemImage: "arrow.counterclockwise", role: .destructive) { progress.reset(order.id) }
-                    .disabled(picked.isEmpty)
-            }
             if step == .ship { openOnBrickLink(order) }
         }
     }
