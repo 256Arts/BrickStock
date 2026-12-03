@@ -108,6 +108,7 @@ struct LotTable: View {
         .id(model.tableGeneration)
         .lotContextMenu(model)
         .accessibilityIdentifier("Lots")
+        .safeAreaBar(edge: .top) { LotFilterBar(model: model) }
     }
 
     /// - Parameter marksChanges: Highlight values changed since the difference base (editable
