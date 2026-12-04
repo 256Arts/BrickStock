@@ -28,6 +28,13 @@ extension InventoryViewModel {
         editTool = EditToolRequest(tool: tool, lots: ids.isEmpty ? all : ids.intersection(all), isAllLots: ids.isEmpty)
     }
 
+    /// Opens the "As I Go" consolidation walk for `ids` (default: the selection; empty means all lots).
+    func showConsolidationWalk(for ids: Set<BrickLink.Lot.ID>? = nil) {
+        let ids = ids ?? selection
+        let all = Set(document.inventory.lots.map(\.id))
+        consolidationWalk = EditToolRequest(tool: .consolidate, lots: ids.isEmpty ? all : ids.intersection(all), isAllLots: ids.isEmpty)
+    }
+
     /// Lot ids in the table's order, then any others (filtered out) in inventory order.
     func ordered(_ ids: Set<BrickLink.Lot.ID>) -> [BrickLink.Lot.ID] {
         var result = rows.map(\.id).filter(ids.contains)
@@ -78,8 +85,14 @@ struct EditToolButtons: View {
     var ids: Set<BrickLink.Lot.ID>?
 
     var body: some View {
-        button("Consolidate Lots…", systemImage: "arrow.triangle.merge", .consolidate)
-            .keyboardShortcut("k", modifiers: [.shift, .command])
+        if model?.availableTools.contains(.consolidate) ?? true {
+            Menu("Consolidate Lots", systemImage: "arrow.triangle.merge") {
+                Button("Instantly…", systemImage: "bolt") { model?.show(.consolidate, for: ids) }
+                    .keyboardShortcut("k", modifiers: [.shift, .command])
+                Button("As I Go…", systemImage: "figure.walk") { model?.showConsolidationWalk(for: ids) }
+            }
+            .disabled(model?.canShow(.consolidate, for: ids) != true)
+        }
         button("Spread Cost…", systemImage: "divide", .spreadCost)
         button("Apply Suggested Prices…", systemImage: "tag", .applySuggestedPrices)
             .keyboardShortcut("g", modifiers: [.shift, .command])
@@ -400,43 +413,78 @@ extension ToolPanel {
 
 // MARK: Consolidate
 
-private struct ConsolidateTool: View {
-    let model: InventoryViewModel
-    let request: EditToolRequest
-    @State private var destination = Destination.first
-    @State private var keepsEmptyLots = false
-    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
-    @State private var modes: BrickLink.FieldMergeModes = {
-        var modes = BrickLink.FieldMergeModes(.mergeText)
-        // Consolidation adds the quantities itself.
-        modes[.quantity] = .ignore
-        return modes
-    }()
+/// Which lot of each group survives a consolidation.
+enum ConsolidateDestinationChoice: CaseIterable, Hashable {
+    case first, last, highestQuantity, lowestIndex, highestIndex
 
-    private enum Destination: CaseIterable {
-        case first, last, highestQuantity, lowestIndex, highestIndex
-        var title: LocalizedStringKey {
-            switch self {
-            case .first: "Highest in Current Table Sort"
-            case .last: "Lowest in Current Table Sort"
-            case .highestQuantity: "Highest Quantity"
-            case .lowestIndex: "Lowest Original Position"
-            case .highestIndex: "Highest Original Position"
-            }
+    var title: LocalizedStringKey {
+        switch self {
+        case .first: "Highest in Current Table Sort"
+        case .last: "Lowest in Current Table Sort"
+        case .highestQuantity: "Highest Quantity"
+        case .lowestIndex: "Lowest Original Position"
+        case .highestIndex: "Highest Original Position"
         }
-        var value: BrickLink.ConsolidationDestination {
-            switch self {
-            case .first: .first
-            case .last: .last
-            case .highestQuantity: .highestQuantity
-            case .lowestIndex: .lowestIndex
-            case .highestIndex: .highestIndex
-            }
+    }
+
+    var value: BrickLink.ConsolidationDestination {
+        switch self {
+        case .first: .first
+        case .last: .last
+        case .highestQuantity: .highestQuantity
+        case .lowestIndex: .lowestIndex
+        case .highestIndex: .highestIndex
         }
+    }
+}
+
+/// The options of a consolidation, shared by the inspector tool and the "As I Go" walk's options popover.
+struct ConsolidateOptions: View {
+    @Binding var destination: ConsolidateDestinationChoice
+    @Binding var keepsEmptyLots: Bool
+    @Binding var modes: BrickLink.FieldMergeModes
+    var locksDestination = false
+
+    /// Merge modes with quantities left to the consolidation itself; `keepsLocations` combines the remarks (storage locations).
+    static func defaultModes(keepsLocations: Bool) -> BrickLink.FieldMergeModes {
+        var modes = BrickLink.FieldMergeModes(.mergeText)
+        modes[.quantity] = .ignore
+        if !keepsLocations { modes[.remarks] = .ignore }
+        return modes
     }
 
     private static let fields: [LotField] = [.price, .cost, .tierP1, .tierP2, .tierP3, .bulk, .sale, .reserved, .comments, .remarks,
                                              .retain, .stockroom]
+
+    var body: some View {
+        Section {
+            Picker("Keep", selection: $destination) {
+                ForEach(ConsolidateDestinationChoice.allCases, id: \.self) { Text($0.title) }
+            }
+            .disabled(locksDestination)
+            Toggle("Keep Merged Lots with Quantity 0", isOn: $keepsEmptyLots)
+        } footer: {
+            Text(locksDestination ? "The lot to keep can’t change once lots are moved."
+                 : "Lots with the same item, color and condition are merged into one; quantities are added.")
+        }
+        Section("When Merging Fields") {
+            ForEach(Self.fields, id: \.self) { field in
+                Picker(field.title, selection: Binding { modes[field] } set: { modes[field] = $0 }) {
+                    Text("Keep Destination").tag(BrickLink.MergeMode.ignore)
+                    ForEach(BrickLink.FieldMergeModes.possibleModes(for: field), id: \.self) { Text($0.title).tag($0) }
+                }
+            }
+        }
+    }
+}
+
+private struct ConsolidateTool: View {
+    let model: InventoryViewModel
+    let request: EditToolRequest
+    @State private var destination = ConsolidateDestinationChoice.first
+    @State private var keepsEmptyLots = false
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
+    @State private var modes = ConsolidateOptions.defaultModes(keepsLocations: true)
 
     var body: some View {
         ToolPanel(model: model, title: "Consolidate Lots", applyTitle: "Consolidate", request: request,
@@ -445,22 +493,7 @@ private struct ConsolidateTool: View {
             modes.separator = separator
             return .consolidate(model.ordered(request.lots), into: destination.value, modes: modes, keepEmptyLots: keepsEmptyLots)
         } content: {
-            Section {
-                Picker("Keep", selection: $destination) {
-                    ForEach(Destination.allCases, id: \.self) { Text($0.title) }
-                }
-                Toggle("Keep Merged Lots with Quantity 0", isOn: $keepsEmptyLots)
-            } footer: {
-                Text("Lots with the same item, color and condition are merged into one; quantities are added.")
-            }
-            Section("When Merging Fields") {
-                ForEach(Self.fields, id: \.self) { field in
-                    Picker(field.title, selection: Binding { modes[field] } set: { modes[field] = $0 }) {
-                        Text("Keep Destination").tag(BrickLink.MergeMode.ignore)
-                        ForEach(BrickLink.FieldMergeModes.possibleModes(for: field), id: \.self) { Text($0.title).tag($0) }
-                    }
-                }
-            }
+            ConsolidateOptions(destination: $destination, keepsEmptyLots: $keepsEmptyLots, modes: $modes)
         }
     }
 }

@@ -40,6 +40,8 @@ final class InventoryViewModel {
     var catalogTask: CatalogTask?
     /// A bulk edit's options popover.
     var editTool: EditToolRequest?
+    /// The "As I Go" consolidation walk sheet.
+    var consolidationWalk: EditToolRequest?
     /// What the open edit popover would do: the table shows its proposed values in place until it closes.
     var proposal: BrickLink.InventoryEdit.Preview? { didSet { if proposal != oldValue { updateShownRows() } } }
     /// The Print / Export PDF sheet.

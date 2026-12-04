@@ -28,6 +28,9 @@ struct InventoryView: View {
             .focusedSceneValue(document)
             .focusedSceneValue(model)
             .catalogSheet($model.catalogTask, model: model)
+            .sheet(item: $model.consolidationWalk) { request in
+                ConsolidationWalkView(model: model, request: request)
+            }
             .sheet(isPresented: $model.isPrinting) { PrintSheet(model: model) }
             .onChange(of: document.revision, initial: true) { model.documentDidChange() }
             .sheet(item: $model.editing) { target in
