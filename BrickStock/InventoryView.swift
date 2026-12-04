@@ -306,7 +306,12 @@ struct FilterSuggestions: View {
         if let colon = lastWord.firstIndex(of: ":") {
             let name = String(lastWord[..<colon])
             let value = lastWord[lastWord.index(after: colon)...].lowercased()
-            if let field = BrickLink.Filter.fieldSuggestions(for: name).first(where: { BrickLink.Filter.shorthandName($0) == name.lowercased() }) {
+            if name.lowercased() == "location" {
+                ForEach(Self.locations(in: model.document.inventory, matching: String(value)), id: \.self) { location in
+                    Label(FilterToken(location: location).label, systemImage: "tray")
+                        .searchCompletion(FilterToken(location: location))
+                }
+            } else if let field = BrickLink.Filter.fieldSuggestions(for: name).first(where: { BrickLink.Filter.shorthandName($0) == name.lowercased() }) {
                 ForEach(field.enumValues.filter { value.isEmpty || $0.name.lowercased().hasPrefix(value) }, id: \.value) { entry in
                     Text(verbatim: "\(field.title): \(entry.name)")
                         .searchCompletion(head + "\(name):\(entry.name.lowercased()) ")
@@ -329,7 +334,7 @@ struct FilterSuggestions: View {
     }
 
     /// "Color is Blue", "Item ID is 3001", "Condition is Used"… for `word`, at most a handful.
-    nonisolated static func suggestions(for word: String, in rows: [LotRow]) -> [FilterToken] {
+    nonisolated static func suggestions(for word: String, in rows: [LotRow], separator: String) -> [FilterToken] {
         var colors: [String] = [], items: [String] = []
         for row in rows where colors.count < 3 || items.count < 3 {
             let color = row.lot.colorName, item = row.lot.itemID
@@ -348,7 +353,24 @@ struct FilterSuggestions: View {
                 filters.append(BrickLink.Filter(field: field, comparison: .is, expression: entry.name))
             }
         }
-        return filters.map { FilterToken(filter: $0) }
+        let result = filters.map { FilterToken(filter: $0) }
+        var found: [String] = []
+        for row in rows where found.count < 3 {
+            for location in row.lot.locations(separator: separator)
+            where found.count < 3 && !found.contains(location) && location.lowercased().hasPrefix(word.lowercased()) {
+                found.append(location)
+            }
+        }
+        return result + found.map { FilterToken(location: $0) }
+    }
+
+    /// The inventory's locations starting with `prefix`, in order, at most ten.
+    private static func locations(in inventory: BrickLink.Inventory, matching prefix: String) -> [String] {
+        let separator = UserDefaults.standard.string(forKey: AppSettings.tagSeparator) ?? BrickLink.Lot.defaultTagSeparator
+        let prefix = prefix.lowercased()
+        let all = Set(inventory.lots.flatMap { $0.locations(separator: separator) })
+        return all.filter { prefix.isEmpty || $0.lowercased().hasPrefix(prefix) }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }.prefix(10).map { $0 }
     }
 }
 

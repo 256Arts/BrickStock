@@ -113,12 +113,23 @@ final class InventoryViewModel {
     /// Token filters, then the text being typed (joined with "and"). Parsed once per change.
     private(set) var filters: [BrickLink.Filter] = []
 
-    /// The locations chosen as tokens: a lot must be in all of them.
-    var locations: [String] { tokens.compactMap(\.location) }
+    /// The locations chosen as tokens or typed as `location:A01` (or `location:"Box 1"`): a lot must be in all of them.
+    var locations: [String] { tokens.compactMap(\.location) + Self.typedLocations(in: searchText).locations }
+
+    /// The search text without its `location:` terms, and their values.
+    nonisolated static func typedLocations(in text: String) -> (rest: String, locations: [String]) {
+        var locations: [String] = []
+        let rest = text.replacing(/(?i)\blocation:(?:"([^"]*)"|(\S+))/) { match in
+            let value = String(match.output.1 ?? match.output.2 ?? "")
+            if !value.isEmpty { locations.append(value) }
+            return ""
+        }
+        return (rest, locations)
+    }
 
     private func makeFilters() -> [BrickLink.Filter] {
         var filters = tokens.filter { $0.location == nil }.map(\.filter)
-        let typed = BrickLink.Filter.parse(searchText)
+        let typed = BrickLink.Filter.parse(Self.typedLocations(in: searchText).rest)
         if !filters.isEmpty, !typed.isEmpty { filters[filters.count - 1].combination = .and }
         filters += typed
         return filters
@@ -179,7 +190,7 @@ final class InventoryViewModel {
             updateStatistics()
             return
         }
-        let suggestionQuery = FilterSuggestions.query(for: searchText)
+        let suggestionQuery = FilterSuggestions.query(for: Self.typedLocations(in: searchText).rest)
         filterTask = Task {
             let result = await Self.filterAndSort(inventory, filters, scope: scope, subset: subset, order: order,
                                                   suggestionQuery: suggestionQuery)
@@ -227,7 +238,7 @@ final class InventoryViewModel {
                                       suggestionQuery: String?)
         async -> (filtered: [LotRow], counts: BrickLink.LotScope.Counts, rows: [LotRow], suggestions: [FilterToken]) {
         let (filtered, counts) = filter(inventory, filters, scope: scope, subset: subset)
-        let suggestions = suggestionQuery.map { FilterSuggestions.suggestions(for: $0, in: filtered) } ?? []
+        let suggestions = suggestionQuery.map { FilterSuggestions.suggestions(for: $0, in: filtered, separator: scope.separator) } ?? []
         return (filtered, counts, order.isEmpty ? filtered : filtered.sorted(using: order), suggestions)
     }
 
@@ -331,9 +342,11 @@ final class InventoryViewModel {
 
     /// Turns the typed text into tokens (Return in the search field).
     func commitSearchText() {
-        let typed = BrickLink.Filter.parse(searchText)
-        guard !typed.isEmpty else { return }
+        let (rest, typedLocations) = Self.typedLocations(in: searchText)
+        let typed = BrickLink.Filter.parse(rest)
+        guard !typed.isEmpty || !typedLocations.isEmpty else { return }
         addFilters(typed)
+        tokens += typedLocations.map { FilterToken(location: $0) }
         searchText = ""
     }
 
