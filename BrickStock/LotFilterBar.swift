@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A row of picker menus above the lot table: item type, condition, color, category, locations.
 /// Each picks one value of its field among the inventory's lots; the choice is a filter token
-/// in the search field (clear it there or choose Any).
+/// in the search field (clear it there or choose Any); the location is a separate filter.
 struct LotFilterBar: View {
     @Bindable var model: InventoryViewModel
     @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
@@ -46,9 +46,11 @@ struct LotFilterBar: View {
         .fixedSize()
     }
 
-    /// The value of this field's token, if any; setting replaces it.
+    /// The value of this field's token, if any; setting replaces it. Locations aren't a token: they match
+    /// a lot's `locations`, not text.
     private func selection(_ field: LotField) -> Binding<String?> {
-        Binding {
+        if field == .remarks { return $model.location }
+        return Binding {
             model.tokens.first { $0.filter.field == field && $0.filter.comparison == .is }?.filter.expression
         } set: { value in
             model.tokens.removeAll { $0.filter.field == field && $0.filter.comparison == .is }

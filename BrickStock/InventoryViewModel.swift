@@ -24,6 +24,8 @@ final class InventoryViewModel {
 
     var tokens: [FilterToken] = [] { didSet { if tokens != oldValue { refilter() } } }
     var searchText = "" { didSet { if searchText != oldValue { refilter() } } }
+    /// One storage location (`Lot.locations`) to show, from the filter bar. Separate from the remarks text filters.
+    var location: String? { didSet { if location != oldValue { refilter() } } }
     /// The scope bar: All, Changed, Needs Attention or Excluded. Every inventory opens on All.
     var scope = BrickLink.LotScope.all { didSet { if scope != oldValue { refilter() } } }
     /// Lots in each scope among those matching the search (the scope bar's counts).
@@ -95,7 +97,7 @@ final class InventoryViewModel {
         self.document = document
     }
 
-    var isFiltered: Bool { !filters.isEmpty || scope != .all || subset != nil }
+    var isFiltered: Bool { !filters.isEmpty || location != nil || scope != .all || subset != nil }
 
     /// Token filters, then the text being typed (joined with "and"). Parsed once per change.
     private(set) var filters: [BrickLink.Filter] = []
@@ -151,7 +153,10 @@ final class InventoryViewModel {
         filterTask?.cancel()
         filters = makeFilters()
         let inventory = document.inventory
-        let filters = filters, scope = Scope(scope: scope, purpose: document.purpose), subset = subset, order = sortOrder
+        let filters = filters, scope = Scope(scope: scope, purpose: document.purpose, location: location,
+                                             separator: UserDefaults.standard.string(forKey: AppSettings.tagSeparator)
+                                                 ?? BrickLink.Lot.defaultTagSeparator),
+            subset = subset, order = sortOrder
         if filters.isEmpty {
             filterTask = nil
             (filteredRows, scopeCounts) = Self.filter(inventory, filters, scope: scope, subset: subset)
@@ -177,12 +182,17 @@ final class InventoryViewModel {
     private struct Scope {
         var scope: BrickLink.LotScope
         var purpose: InventoryPurpose
+        var location: String?
+        var separator: String
     }
 
     /// The rows matching the search, counted per scope, then narrowed to the scope and subset.
     nonisolated private static func filter(_ inventory: BrickLink.Inventory, _ filters: [BrickLink.Filter],
                                            scope: Scope, subset: LotSubset?) -> ([LotRow], BrickLink.LotScope.Counts) {
         var rows = inventory.rows(matching: filters)
+        if let location = scope.location {
+            rows.removeAll { !$0.lot.locations(separator: scope.separator).contains(location) }
+        }
         let counts = BrickLink.LotScope.Counts(rows, purpose: scope.purpose)
         if scope.scope != .all { rows.removeAll { !scope.scope.contains($0, purpose: scope.purpose) } }
         switch subset {
