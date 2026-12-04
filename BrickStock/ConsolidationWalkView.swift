@@ -10,19 +10,30 @@ struct ConsolidationMove: Identifiable, Hashable {
     let quantity: Int
     let sourceLocation: String
     let destinationLocation: String
-    /// Distinct locations among the lots of this move's group: more means more drawers emptied.
-    let groupLocations: Int
+    /// How many locations the source lot's remarks name.
+    let sourceLocationCount: Int
+
+    var isSameLocation: Bool { sourceLocation == destinationLocation }
+}
+
+/// The moves sharing a source and destination location: one trip between two drawers.
+struct ConsolidationRoute: Identifiable, Hashable {
+    var id: String { "\(sourceLocation)\u{1F}\(destinationLocation)" }
+    let sourceLocation: String
+    let destinationLocation: String
+    var moves: [ConsolidationMove]
 
     var isSameLocation: Bool { sourceLocation == destinationLocation }
 }
 
 enum ConsolidationPlan {
     /// The moves that consolidate `groups` (mergeable lots, from `Inventory.consolidationGroups`): each lot but the
-    /// kept one moves into it. Groups reducing the most locations come first, then the smallest quantities.
+    /// kept one moves into it. Sources in the most locations come first, then the smallest quantities.
     static func moves(groups: [[BrickLink.Lot.ID]], lots: [BrickLink.Lot], keeping choice: ConsolidateDestinationChoice,
                       separator: String) -> [ConsolidationMove] {
         let byID = Dictionary(lots.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-        func place(_ id: BrickLink.Lot.ID) -> String { lots[byID[id]!].locations(separator: separator).joined(separator: ", ") }
+        func locations(_ id: BrickLink.Lot.ID) -> [String] { lots[byID[id]!].locations(separator: separator) }
+        func place(_ id: BrickLink.Lot.ID) -> String { locations(id).joined(separator: ", ") }
         func quantity(_ id: BrickLink.Lot.ID) -> Int { lots[byID[id]!].quantity }
 
         var result: [ConsolidationMove] = []
@@ -34,16 +45,32 @@ enum ConsolidationPlan {
             case .highestIndex: group.max { byID[$0]! < byID[$1]! }!
             case .highestQuantity: group.reduce(group[0]) { quantity($1) > quantity($0) ? $1 : $0 }
             }
-            let locations = Set(group.map(place)).count
             for id in group where id != kept {
                 result.append(ConsolidationMove(source: id, destination: kept, quantity: quantity(id), sourceLocation: place(id),
-                                                destinationLocation: place(kept), groupLocations: locations))
+                                                destinationLocation: place(kept), sourceLocationCount: locations(id).count))
             }
         }
         return result.sorted {
-            if $0.groupLocations != $1.groupLocations { return $0.groupLocations > $1.groupLocations }
+            if $0.sourceLocationCount != $1.sourceLocationCount { return $0.sourceLocationCount > $1.sourceLocationCount }
             return $0.quantity < $1.quantity
         }
+    }
+
+    /// `moves` grouped by source and destination location, each route where its first move falls in the order.
+    static func routes(_ moves: [ConsolidationMove]) -> [ConsolidationRoute] {
+        var routes: [ConsolidationRoute] = []
+        var index: [String: Int] = [:]
+        for move in moves {
+            let route = ConsolidationRoute(sourceLocation: move.sourceLocation, destinationLocation: move.destinationLocation,
+                                           moves: [])
+            let i = index[route.id] ?? {
+                routes.append(route)
+                index[route.id] = routes.count - 1
+                return routes.count - 1
+            }()
+            routes[i].moves.append(move)
+        }
+        return routes
     }
 }
 
@@ -71,8 +98,14 @@ struct ConsolidationWalkView: View {
         let isComplete = !moves.isEmpty && done.count >= moves.count
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(shown) { move in card(move) }
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                    ForEach(ConsolidationPlan.routes(shown)) { route in
+                        Section {
+                            ForEach(route.moves) { move in card(move) }
+                        } header: {
+                            routeHeader(route)
+                        }
+                    }
                 }
                 .padding(.horizontal)
             }
@@ -158,7 +191,6 @@ struct ConsolidationWalkView: View {
                 Text(lot?.colorName ?? "")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                route(move)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: 4) {
@@ -186,14 +218,18 @@ struct ConsolidationWalkView: View {
         .accessibilityIdentifier("consolidateMove.\(move.id)")
     }
 
-    private func route(_ move: ConsolidationMove) -> some View {
+    private func routeHeader(_ route: ConsolidationRoute) -> some View {
         HStack(spacing: 6) {
-            locationLabel(move.sourceLocation)
-            Image(systemName: move.isSameLocation ? "equal" : "arrow.right")
+            locationLabel(route.sourceLocation)
+            Image(systemName: route.isSameLocation ? "equal" : "arrow.right")
                 .foregroundStyle(.secondary)
-            locationLabel(move.destinationLocation)
+            locationLabel(route.destinationLocation)
         }
-        .font(.callout.weight(.medium))
+        .font(.headline)
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func locationLabel(_ location: String) -> some View {

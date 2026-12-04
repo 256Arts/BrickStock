@@ -11,14 +11,26 @@ struct ConsolidationPlanTests {
         return lot
     }
 
-    @Test func manyLocationsFirstThenSmallestQuantity() {
-        // Group 1: two drawers (move 5). Group 2: three drawers (moves 9 and 2). Each keeps its largest lot.
-        let lots = [lot("A", 20), lot("B", 5), lot("C", 30), lot("D", 9), lot("E", 2)]
+    @Test func sourcesInMostLocationsFirstThenSmallestQuantity() {
+        // Group 1 keeps A (20): B (5) is in two drawers. Group 2 keeps C (30): D (9) and E (2) are in one each.
+        let lots = [lot("A", 20), lot("B, F", 5), lot("C", 30), lot("D", 9), lot("E", 2)]
         let ids = lots.map(\.id)
         let moves = ConsolidationPlan.moves(groups: [[ids[0], ids[1]], [ids[2], ids[3], ids[4]]], lots: lots,
                                             keeping: .highestQuantity, separator: ", ")
-        #expect(moves.map(\.quantity) == [2, 9, 5])
-        #expect(moves.map(\.sourceLocation) == ["E", "D", "B"])
-        #expect(moves.map(\.destinationLocation) == ["C", "C", "A"])
+        #expect(moves.map(\.quantity) == [5, 2, 9])
+        #expect(moves.map(\.sourceLocation) == ["B, F", "E", "D"])
+        #expect(moves.map(\.destinationLocation) == ["A", "C", "C"])
+    }
+
+    @Test func routesGroupSameSourceAndDestination() {
+        // Two groups both move from D into C; the A → B trip sits between them in the sorted order.
+        let lots = [lot("C", 30), lot("D", 1), lot("B", 20), lot("A", 2), lot("C", 40), lot("D", 3)]
+        let ids = lots.map(\.id)
+        let moves = ConsolidationPlan.moves(groups: [[ids[0], ids[1]], [ids[2], ids[3]], [ids[4], ids[5]]], lots: lots,
+                                            keeping: .highestQuantity, separator: ", ")
+        #expect(moves.map(\.quantity) == [1, 2, 3])
+        let routes = ConsolidationPlan.routes(moves)
+        #expect(routes.map(\.sourceLocation) == ["D", "A"])
+        #expect(routes.map { $0.moves.map(\.quantity) } == [[1, 3], [2]])
     }
 }
