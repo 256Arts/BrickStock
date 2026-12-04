@@ -405,6 +405,7 @@ private struct ConsolidateTool: View {
     let request: EditToolRequest
     @State private var destination = Destination.first
     @State private var keepsEmptyLots = false
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
     @State private var modes: BrickLink.FieldMergeModes = {
         var modes = BrickLink.FieldMergeModes(.mergeText)
         // Consolidation adds the quantities itself.
@@ -439,8 +440,10 @@ private struct ConsolidateTool: View {
 
     var body: some View {
         ToolPanel(model: model, title: "Consolidate Lots", applyTitle: "Consolidate", request: request,
-                  options: [AnyHashable(destination), keepsEmptyLots, modes]) {
-            .consolidate(model.ordered(request.lots), into: destination.value, modes: modes, keepEmptyLots: keepsEmptyLots)
+                  options: [AnyHashable(destination), keepsEmptyLots, modes, separator]) {
+            var modes = modes
+            modes.separator = separator
+            return .consolidate(model.ordered(request.lots), into: destination.value, modes: modes, keepEmptyLots: keepsEmptyLots)
         } content: {
             Section {
                 Picker("Keep", selection: $destination) {
@@ -469,7 +472,7 @@ private extension BrickLink.MergeMode {
         case .copy: "Use Source"
         case .merge: "Fill if Empty"
         case .mergeAverage: "Weighted Average"
-        case .mergeText: "Combine Tags"
+        case .mergeText: "Combine"
         }
     }
 }

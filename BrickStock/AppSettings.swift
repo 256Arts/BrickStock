@@ -17,6 +17,9 @@ enum AppSettings {
     static let uploadInBatches = "upload.inBatches"
     /// The picking sheet (`PickingView`) hides lots once they're picked; off until turned on.
     static let pickingHidesPicked = "picking.hidesPicked"
+    /// Joins remarks and comments when lots are consolidated, and splits a lot's remarks into its locations
+    /// for picking; `BrickLink.Lot.defaultTagSeparator` (", ") until changed.
+    static let tagSeparator = "lots.tagSeparator"
     static let mcpPort = "mcp.port"
     static let mcpPermissions = "mcp.permissions"
 

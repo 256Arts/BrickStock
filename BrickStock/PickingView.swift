@@ -17,6 +17,7 @@ struct PickingView: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.pickingHidesPicked) private var hidesPicked = false
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
 
     init(order: BrickLink.Order, lots: [BrickLink.Lot]) {
         self.init(pickID: order.id, heading: String(localized: "Order #\(order.id)"), currencyCode: order.currencyCode, lots: lots)
@@ -49,14 +50,15 @@ struct PickingView: View {
     var body: some View {
         let picked = progress.picked(in: pickID).union(lots.indices.filter { have(at: $0) >= lots[$0].quantity && countsHave })
         let isComplete = !lots.isEmpty && picked.count >= lots.count
+        let plan = PickList.plan(for: lots, separator: separator)
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12, pinnedViews: .sectionHeaders) {
-                    ForEach(PickList.locations(of: lots), id: \.location) { group in
+                    ForEach(plan.groups, id: \.location) { group in
                         let shown = hidesPicked ? group.positions.filter { !picked.contains($0) } : group.positions
                         if !shown.isEmpty {
                             Section {
-                                ForEach(shown, id: \.self) { card($0) }
+                                ForEach(shown, id: \.self) { card($0, alsoIn: plan.alsoIn[$0] ?? []) }
                             } header: {
                                 header(group)
                             }
@@ -126,14 +128,14 @@ struct PickingView: View {
         .background(.bar)
     }
 
-    private func card(_ position: Int) -> some View {
+    private func card(_ position: Int, alsoIn otherLocations: [String]) -> some View {
         let lot = lots[position]
         let count = Binding {
             max(progress.count(at: position, quantity: lot.quantity, in: pickID), min(have(at: position), lot.quantity))
         } set: {
             progress.setCount(max(0, $0), of: lot.quantity, at: position, in: pickID, lotCount: lots.count)
         }
-        return PickLotCard(lot: lot, count: count, layout: layout)
+        return PickLotCard(lot: lot, count: count, layout: layout, otherLocations: otherLocations)
             .accessibilityIdentifier("pickLot.\(position)")
     }
 
@@ -165,11 +167,14 @@ struct PickingView: View {
     }
 }
 
-/// A lot to pick: picture, what it is, `picked / quantity`, and a stepper plus an "all picked" button.
+/// A lot to pick: picture, what it is, where else it's stored, `picked / quantity`, and a stepper plus an
+/// "all picked" button.
 private struct PickLotCard: View {
     let lot: BrickLink.Lot
     @Binding var count: Int
     let layout: PickingView.Layout
+    /// The lot's locations besides the section it's shown in.
+    let otherLocations: [String]
 
     private var isPicked: Bool { count >= lot.quantity }
 
@@ -179,8 +184,11 @@ private struct PickLotCard: View {
             case .stacked:
                 VStack(spacing: 8) {
                     picture
-                    comment
-                        .multilineTextAlignment(.center)
+                    Group {
+                        comment
+                        alsoIn
+                    }
+                    .multilineTextAlignment(.center)
                     tallyAndControls
                 }
             case .compact:
@@ -189,6 +197,7 @@ private struct PickLotCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         title
                         comment
+                        alsoIn
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     tallyAndControls
@@ -219,6 +228,18 @@ private struct PickLotCard: View {
             Text(lot.comments)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var alsoIn: some View {
+        if !otherLocations.isEmpty {
+            Label {
+                Text("Also in \(otherLocations.formatted(.list(type: .or)))")
+            } icon: {
+                Image(systemName: "shippingbox")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -274,22 +295,54 @@ private struct PickLotCard: View {
 }
 
 /// An order's lots in picking order: by storage location (the lot's remarks), "No Location" last,
-/// then by item ID. Shared by the picking sheet and the shared pick list.
+/// then by item ID. A lot whose remarks list several locations (consolidated lots) is picked from one
+/// that's on the route anyway, else from the fewest extra stops. Shared by the picking sheet and the shared pick list.
 enum PickList {
     typealias Location = (location: String, positions: [Int])
 
-    static func locations(of lots: [BrickLink.Lot]) -> [Location] {
-        let groups = Dictionary(grouping: lots.indices) { lots[$0].remarks.trimmingCharacters(in: .whitespacesAndNewlines) }
-        let named = groups.keys.filter { !$0.isEmpty }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        return (named + (groups[""] == nil ? [] : [""])).map { location in
-            (location, (groups[location] ?? []).sorted { lots[$0].itemID.localizedStandardCompare(lots[$1].itemID) == .orderedAscending })
-        }
+    struct Plan {
+        var groups: [Location]
+        /// Per position: the lot's other locations, for lots stored in several.
+        var alsoIn: [Int: [String]]
     }
 
-    static func text(for order: BrickLink.Order, lots: [BrickLink.Lot]) -> String {
-        let lines = locations(of: lots).flatMap(\.positions).map { lots[$0] }.map { lot in
-            let location = lot.remarks.isEmpty ? "" : "[\(lot.remarks)] "
-            return "☐ \(location)\(lot.quantity) × \(lot.itemID) \(lot.itemName) — \(lot.colorName), \(lot.condition == .new ? String(localized: "New") : String(localized: "Used"))"
+    static func plan(for lots: [BrickLink.Lot], separator: String = BrickLink.Lot.defaultTagSeparator) -> Plan {
+        let places = lots.map { $0.locations(separator: separator) }
+        let inOrder: (String, String) -> Bool = { $0.localizedStandardCompare($1) == .orderedAscending }
+        var stops = Set(places.compactMap { $0.count == 1 ? $0[0] : nil })
+        var assigned: [Int: String] = [:]
+        for (position, lotPlaces) in places.enumerated() where lotPlaces.count <= 1 { assigned[position] = lotPlaces.first ?? "" }
+        var open = places.indices.filter { places[$0].count > 1 }
+        while !open.isEmpty {
+            for position in open {
+                if let stop = places[position].filter(stops.contains).min(by: inOrder) { assigned[position] = stop }
+            }
+            open.removeAll { assigned[$0] != nil }
+            // No stop on the route has them: add the one that has the most of the rest (first in walking order on a tie).
+            let counts = Dictionary(open.flatMap { places[$0] }.map { ($0, 1) }, uniquingKeysWith: +)
+            guard let best = counts.max(by: { $0.value != $1.value ? $0.value < $1.value : inOrder($1.key, $0.key) }) else { break }
+            stops.insert(best.key)
+        }
+
+        let groups = Dictionary(grouping: lots.indices) { assigned[$0] ?? "" }
+        let named = groups.keys.filter { !$0.isEmpty }.sorted(by: inOrder)
+        let sorted: [Location] = (named + (groups[""] == nil ? [] : [""])).map { location in
+            (location, (groups[location] ?? []).sorted { inOrder(lots[$0].itemID, lots[$1].itemID) })
+        }
+        var alsoIn: [Int: [String]] = [:]
+        for (position, lotPlaces) in places.enumerated() where lotPlaces.count > 1 {
+            alsoIn[position] = lotPlaces.filter { $0 != assigned[position] }
+        }
+        return Plan(groups: sorted, alsoIn: alsoIn)
+    }
+
+    static func text(for order: BrickLink.Order, lots: [BrickLink.Lot], separator: String = BrickLink.Lot.defaultTagSeparator) -> String {
+        let plan = plan(for: lots, separator: separator)
+        let lines = plan.groups.flatMap { group in group.positions.map { (group.location, $0) } }.map { location, position in
+            let lot = lots[position]
+            let also = plan.alsoIn[position].map { " (" + String(localized: "also in \($0.formatted(.list(type: .or)))") + ")" } ?? ""
+            let place = location.isEmpty ? "" : "[\(location)] "
+            return "☐ \(place)\(lot.quantity) × \(lot.itemID) \(lot.itemName) — \(lot.colorName), \(lot.condition == .new ? String(localized: "New") : String(localized: "Used"))\(also)"
         }
         return ([order.title] + lines).joined(separator: "\n")
     }

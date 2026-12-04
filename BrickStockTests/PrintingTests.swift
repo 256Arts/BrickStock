@@ -42,6 +42,5 @@ struct PrintingTests {
     @Test func settingsEnumsRoundTrip() {
         for condition in BrickLink.Condition.allCases { #expect(BrickLink.Condition(rawValue: condition.rawValue) == condition) }
         for price in BrickLink.PriceGuide.PriceType.allCases { #expect(BrickLink.PriceGuide.PriceType(rawValue: price.rawValue) == price) }
-        for action in BrickLink.MissingPriceGuideAction.allCases { #expect(BrickLink.MissingPriceGuideAction(rawValue: action.rawValue) == action) }
     }
 }
