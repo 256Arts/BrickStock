@@ -49,17 +49,14 @@ struct LotFilterBar: View {
     /// The value of this field's token, if any; setting replaces it.
     private func selection(_ field: LotField) -> Binding<String?> {
         Binding {
-            model.tokens.first { $0.filter.field == field && $0.filter.comparison == Self.comparison(field) }?.filter.expression
+            model.tokens.first { $0.filter.field == field && $0.filter.comparison == .is }?.filter.expression
         } set: { value in
-            model.tokens.removeAll { $0.filter.field == field && $0.filter.comparison == Self.comparison(field) }
+            model.tokens.removeAll { $0.filter.field == field && $0.filter.comparison == .is }
             if let value {
-                model.tokens.append(FilterToken(filter: BrickLink.Filter(field: field, comparison: Self.comparison(field), expression: value)))
+                model.tokens.append(FilterToken(filter: BrickLink.Filter(field: field, comparison: .is, expression: value)))
             }
         }
     }
-
-    /// Locations are one word of the remarks, so they match by word rather than equal the whole text.
-    private static func comparison(_ field: LotField) -> BrickLink.Filter.Comparison { field == .remarks ? .matches : .is }
 
     struct Option: Identifiable, Sendable {
         let value: String
