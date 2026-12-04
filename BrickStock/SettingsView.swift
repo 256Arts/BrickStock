@@ -136,6 +136,8 @@ private struct PricingSections: View {
             Text("Add Items fills in this price, and Apply Suggested Prices sets it on lots. It comes from the price guide for the lot’s condition, converted from US dollars; without data for the chosen period, the other one is used.")
         }
 
+        SaleRuleSection()
+
         Section {
             Picker("VAT", selection: $vat) {
                 Text("Excluded").tag(BrickLink.VatType.excluded)

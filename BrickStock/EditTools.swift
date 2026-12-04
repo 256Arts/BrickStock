@@ -541,11 +541,12 @@ private struct CatalogUnavailable: LocalizedError {
 private struct SalePriceTool: View {
     let model: InventoryViewModel
     let request: EditToolRequest
-    @State private var percent = 10
-    @State private var itemType: Character?
-    @State private var categoryID: UInt32?
-    @State private var condition: BrickLink.Condition?
-    @State private var colorID: UInt32?
+    /// Starts from the global sale (Settings > Pricing).
+    @State private var percent = SaleRule.current.percent == 0 ? 10 : SaleRule.current.percent
+    @State private var itemType = SaleRule.current.itemType.flatMap(\.first)
+    @State private var categoryID = SaleRule.current.categoryID
+    @State private var condition = SaleRule.current.conditionValue
+    @State private var colorID = SaleRule.current.colorID
 
     private var scope: [BrickLink.Lot] { model.document.inventory.lots.filter { request.lots.contains($0.id) } }
 

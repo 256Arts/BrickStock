@@ -173,6 +173,7 @@ final class AddLotForm {
         for (i, state) in tierStates.enumerated() {
             if case .valid(let tier) = state { lot.tierPrices[i] = tier }
         }
+        SaleRule.current.apply(to: &lot)
         return lot
     }
 

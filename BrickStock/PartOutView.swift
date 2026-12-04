@@ -236,7 +236,9 @@ struct PartOutView: View {
     private func apply() {
         switch source {
         case let .item(_, _, _, consolidates):
-            guard let parts, !parts.isEmpty else { return }
+            guard var parts, !parts.isEmpty else { return }
+            let rule = SaleRule.current
+            for i in parts.indices { rule.apply(to: &parts[i]) }
             if let result = model.apply(.add(parts, consolidatingWith: consolidates ? BrickLink.FieldMergeModes(.merge) : nil)) {
                 model.selection = Set(result.insertedLots)
                 didAdd(parts.count)
