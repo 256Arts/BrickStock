@@ -83,7 +83,7 @@ struct EditToolButtons: View {
         button("Spread Cost…", systemImage: "divide", .spreadCost)
         button("Apply Suggested Prices…", systemImage: "tag", .applySuggestedPrices)
             .keyboardShortcut("g", modifiers: [.shift, .command])
-        button("Set Sale Price…", systemImage: "percent", .setSale)
+        button("Apply Sale Prices…", systemImage: "percent", .setSale)
         button("Set Tier Prices…", systemImage: "list.number", .tierPrices)
         button("Change Currency…", systemImage: "dollarsign.arrow.trianglehead.counterclockwise.rotate.90", .changeCurrency)
     }
@@ -107,7 +107,7 @@ struct EditToolView: View {
             switch request.tool {
             case .consolidate: ConsolidateTool(model: model, request: request)
             case .applySuggestedPrices: SuggestedPricesTool(model: model, request: request)
-            case .setSale: SalePriceTool(model: model, request: request)
+            case .setSale: SalePricesTool(model: model, request: request)
             case .tierPrices: TierPricesTool(model: model, request: request)
             case .spreadCost: SpreadCostTool(model: model, request: request)
             case .changeCurrency: ChangeCurrencyTool(model: model)
@@ -534,73 +534,38 @@ private struct CatalogUnavailable: LocalizedError {
 }
 
 
-// MARK: Sale price
+// MARK: Sale prices
 
-/// Sets the sale percentage (the price shown struck through on BrickLink) on every lot that matches the filters; no filter
-/// matches all. The filter choices are what the lots in scope actually use.
-private struct SalePriceTool: View {
+/// Puts the global sales (Settings > Pricing) on the lots in scope; lots no sale matches are left alone.
+private struct SalePricesTool: View {
     let model: InventoryViewModel
     let request: EditToolRequest
-    /// Starts from the global sale (Settings > Pricing).
-    @State private var percent = SaleRule.current.percent == 0 ? 10 : SaleRule.current.percent
-    @State private var itemType = SaleRule.current.itemType.flatMap(\.first)
-    @State private var categoryID = SaleRule.current.categoryID
-    @State private var condition = SaleRule.current.conditionValue
-    @State private var colorID = SaleRule.current.colorID
-
-    private var scope: [BrickLink.Lot] { model.document.inventory.lots.filter { request.lots.contains($0.id) } }
-
-    private var matching: Set<BrickLink.Lot.ID> {
-        Set(scope.filter { lot in
-            (itemType == nil || lot.itemType?.id == itemType)
-                && (categoryID == nil || lot.categoryID == categoryID)
-                && (condition == nil || lot.condition == condition)
-                && (colorID == nil || lot.color?.id == colorID)
-        }.map(\.id))
-    }
+    @AppStorage(SaleRules.key) private var sales = SaleRules()
 
     var body: some View {
-        let scope = scope
-        let itemTypes = Dictionary(scope.compactMap { $0.itemType }.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-        let categories = Dictionary(scope.filter { $0.item != nil }.map { ($0.categoryID, $0.categoryName) }, uniquingKeysWith: { a, _ in a })
-        let colors = Dictionary(scope.compactMap { $0.color }.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-        ToolPanel(model: model, title: "Set Sale Price", applyTitle: "Set Sale", request: request,
-                  options: [AnyHashable(percent), itemType, categoryID, condition, colorID]) {
-            let ids = matching
-            return ids.isEmpty ? nil : .set([.sale(percent)], lots: ids)
+        ToolPanel(model: model, title: "Apply Sale Prices", applyTitle: "Apply", request: request, options: sales) {
+            guard !sales.rules.isEmpty else { return nil }
+            let sales = sales
+            return .update(request.lots, actionName: String(localized: "Apply Sale Prices")) { lot, _ in sales.apply(to: &lot) }
         } content: {
             Section {
-                LabeledContent("Sale (%)") {
-                    TextField("", value: $percent, format: .number)
-                        .multilineTextAlignment(.trailing)
-                        .numberEntry()
+                if sales.rules.isEmpty {
+                    Text("No sales yet. Add them in Settings > Pricing.")
+                } else {
+                    ForEach(sales.rules) { Text(summary(of: $0)) }
                 }
-            } footer: {
-                Text("Sets the sale percentage on the matching lots; their price stays as it is. 0 ends the sale.")
-            }
-            Section {
-                filterPicker("Item Type", selection: $itemType, values: itemTypes)
-                filterPicker("Category", selection: $categoryID, values: categories)
-                Picker("Condition", selection: $condition) {
-                    Text("Any").tag(BrickLink.Condition?.none)
-                    ForEach(BrickLink.Condition.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
-                }
-                filterPicker("Color", selection: $colorID, values: colors)
             } header: {
-                Text("Only Lots With")
+                Text("Sales")
             } footer: {
-                Text("^[\(matching.count) lot](inflect: true) match. Leave a filter on Any to include everything.")
+                Text("Each lot gets the first sale that matches it. Lots that match none keep theirs.")
             }
         }
     }
 
-    private func filterPicker<ID: Hashable>(_ title: LocalizedStringKey, selection: Binding<ID?>, values: [ID: String]) -> some View {
-        Picker(title, selection: selection) {
-            Text("Any").tag(ID?.none)
-            ForEach(values.sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }, id: \.key) {
-                Text($0.value).tag(Optional($0.key))
-            }
-        }
+    private func summary(of rule: SaleRule) -> String {
+        let filters = [rule.itemType.map { "Type \($0)" }, rule.categoryID.map { _ in "category" }, rule.condition?.capitalized,
+                       rule.colorID.map { _ in "color" }].compactMap { $0 }
+        return "\(rule.percent)%" + (filters.isEmpty ? "" : " · " + filters.joined(separator: ", "))
     }
 }
 

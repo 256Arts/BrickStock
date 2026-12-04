@@ -9,8 +9,6 @@ enum AppSettings {
     static let priceGuideMaxAge = "priceGuide.maxAgeDays"
     /// `BrickLink.PricingStrategy` (JSON): Add Items' suggested price and Apply Suggested Prices.
     static let pricingStrategy = "pricing.strategy"
-    /// `SaleRule` (JSON): the sale new lots get automatically.
-    static let saleRule = "pricing.saleRule"
     static let pictureMaxAge = "pictures.maxAgeDays"
     static let mcpEnabled = "mcp.enabled"
     /// Notify about new received orders and badge the app icon (`OrderAlerts`); off until turned on.
