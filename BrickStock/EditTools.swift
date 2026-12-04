@@ -5,7 +5,7 @@ import SwiftUI
 /// values until Apply (a sheet would cover them; a popover invoked from a menu has nothing to point at). Plain field
 /// changes (Condition, Quantity, "+10%" on prices…) are edited directly in the cells and the inspector instead.
 enum EditTool: Hashable {
-    case consolidate, applySuggestedPrices, tierPrices, spreadCost, changeCurrency
+    case consolidate, applySuggestedPrices, setSale, tierPrices, spreadCost, changeCurrency
 
     /// Merging and spreading need several lots.
     var needsSeveralLots: Bool { self == .consolidate || self == .spreadCost }
@@ -54,7 +54,7 @@ extension InventoryViewModel {
             }
         }
         switch document.purpose {
-        case .store: return [.consolidate, .applySuggestedPrices, .tierPrices, .spreadCost, .changeCurrency]
+        case .store: return [.consolidate, .applySuggestedPrices, .setSale, .tierPrices, .spreadCost, .changeCurrency]
         case .collection: return [.consolidate, .changeCurrency]
         case .build: return [.consolidate]
         case .purchase: return [.consolidate, .spreadCost, .changeCurrency]
@@ -83,6 +83,7 @@ struct EditToolButtons: View {
         button("Spread Cost…", systemImage: "divide", .spreadCost)
         button("Apply Suggested Prices…", systemImage: "tag", .applySuggestedPrices)
             .keyboardShortcut("g", modifiers: [.shift, .command])
+        button("Set Sale Price…", systemImage: "percent", .setSale)
         button("Set Tier Prices…", systemImage: "list.number", .tierPrices)
         button("Change Currency…", systemImage: "dollarsign.arrow.trianglehead.counterclockwise.rotate.90", .changeCurrency)
     }
@@ -106,6 +107,7 @@ struct EditToolView: View {
             switch request.tool {
             case .consolidate: ConsolidateTool(model: model, request: request)
             case .applySuggestedPrices: SuggestedPricesTool(model: model, request: request)
+            case .setSale: SalePriceTool(model: model, request: request)
             case .tierPrices: TierPricesTool(model: model, request: request)
             case .spreadCost: SpreadCostTool(model: model, request: request)
             case .changeCurrency: ChangeCurrencyTool(model: model)
@@ -531,6 +533,75 @@ private struct CatalogUnavailable: LocalizedError {
     var errorDescription: String? { String(localized: "The catalog isn’t available.") }
 }
 
+
+// MARK: Sale price
+
+/// Sets the sale percentage (the price shown struck through on BrickLink) on every lot that matches the filters; no filter
+/// matches all. The filter choices are what the lots in scope actually use.
+private struct SalePriceTool: View {
+    let model: InventoryViewModel
+    let request: EditToolRequest
+    @State private var percent = 10
+    @State private var itemType: Character?
+    @State private var categoryID: UInt32?
+    @State private var condition: BrickLink.Condition?
+    @State private var colorID: UInt32?
+
+    private var scope: [BrickLink.Lot] { model.document.inventory.lots.filter { request.lots.contains($0.id) } }
+
+    private var matching: Set<BrickLink.Lot.ID> {
+        Set(scope.filter { lot in
+            (itemType == nil || lot.itemType?.id == itemType)
+                && (categoryID == nil || lot.categoryID == categoryID)
+                && (condition == nil || lot.condition == condition)
+                && (colorID == nil || lot.color?.id == colorID)
+        }.map(\.id))
+    }
+
+    var body: some View {
+        let scope = scope
+        let itemTypes = Dictionary(scope.compactMap { $0.itemType }.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        let categories = Dictionary(scope.filter { $0.item != nil }.map { ($0.categoryID, $0.categoryName) }, uniquingKeysWith: { a, _ in a })
+        let colors = Dictionary(scope.compactMap { $0.color }.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        ToolPanel(model: model, title: "Set Sale Price", applyTitle: "Set Sale", request: request,
+                  options: [AnyHashable(percent), itemType, categoryID, condition, colorID]) {
+            let ids = matching
+            return ids.isEmpty ? nil : .set([.sale(percent)], lots: ids)
+        } content: {
+            Section {
+                LabeledContent("Sale (%)") {
+                    TextField("", value: $percent, format: .number)
+                        .multilineTextAlignment(.trailing)
+                        .numberEntry()
+                }
+            } footer: {
+                Text("Sets the sale percentage on the matching lots; their price stays as it is. 0 ends the sale.")
+            }
+            Section {
+                filterPicker("Item Type", selection: $itemType, values: itemTypes)
+                filterPicker("Category", selection: $categoryID, values: categories)
+                Picker("Condition", selection: $condition) {
+                    Text("Any").tag(BrickLink.Condition?.none)
+                    ForEach(BrickLink.Condition.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
+                filterPicker("Color", selection: $colorID, values: colors)
+            } header: {
+                Text("Only Lots With")
+            } footer: {
+                Text("^[\(matching.count) lot](inflect: true) match. Leave a filter on Any to include everything.")
+            }
+        }
+    }
+
+    private func filterPicker<ID: Hashable>(_ title: LocalizedStringKey, selection: Binding<ID?>, values: [ID: String]) -> some View {
+        Picker(title, selection: selection) {
+            Text("Any").tag(ID?.none)
+            ForEach(values.sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }, id: \.key) {
+                Text($0.value).tag(Optional($0.key))
+            }
+        }
+    }
+}
 
 // MARK: Spread cost
 

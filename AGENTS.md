@@ -40,7 +40,7 @@ personal paths in commits.
   (⇧⌘G). Its `Rounding` patterns use the inventory currency's minor unit and fall back to it past a 10% change.
 - Bulk edits: field changes are direct — cells and the inspector's multi-selection fields (`SelectionFields`, mixed =
   "Multiple") take values or relative entries (`BrickLink.NumberEntry`: "+10%", "×2" → `InventoryEdit.enter`). Edits with
-  options (`EditTools.swift`: Consolidate, Suggested Prices, Tier Prices, Spread Cost, Currency) open a
+  options (`EditTools.swift`: Consolidate, Suggested Prices, Sale Price (filters: type/category/condition/color), Tier Prices, Spread Cost, Currency) open a
   `ToolPanel` in the inspector (not a sheet: it'd hide the preview; not a popover: menus give it no anchor; Consolidate/Spread Cost need 2+ lots); its preview's `proposedLots`/`removedLots` → `InventoryViewModel.proposal` → `shownRows`,
   tinted in place until Apply. They're Edit-menu / context / More-menu items — no Tools menu.
 - Catalog browser (`ItemBrowser` + `ItemBrowserModel`, `ColorChooser`): shared by Add Items (`AddItemsView`) and Change
