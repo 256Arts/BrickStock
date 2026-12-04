@@ -259,7 +259,7 @@ final class ScreenshotTests: XCTestCase {
     /// The window restores whatever the last launch left, a hidden sidebar included, and every shot
     /// wants it. View > Show Sidebar only when it's hidden: the item toggles.
     private func showSidebarIfHidden() {
-        guard !app.outlines["Sidebar"].waitForExistence(timeout: 5), !text("Library").exists else { return }
+        guard !app.outlines["Sidebar"].waitForExistence(timeout: 5), !text("Parts Lists").exists else { return }
         app.menuBars.menuBarItems["View"].click()
         let show = app.menuBars.menuItems["Show Sidebar"]
         if show.waitForExistence(timeout: 2) { show.click() } else { app.typeKey(.escape, modifierFlags: []) }

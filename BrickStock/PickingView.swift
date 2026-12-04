@@ -118,7 +118,7 @@ struct PickingView: View {
             Label {
                 if group.location.isEmpty { Text("No Location") } else { Text(group.location) }
             } icon: {
-                Image(systemName: "shippingbox")
+                Image(systemName: "tray")
             }
             .font(.headline)
             Spacer()
@@ -236,7 +236,7 @@ private struct PickLotCard: View {
             Label {
                 Text("Also in \(otherLocations.formatted(.list(type: .or)))")
             } icon: {
-                Image(systemName: "shippingbox")
+                Image(systemName: "tray")
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

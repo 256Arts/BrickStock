@@ -118,7 +118,7 @@ struct SourceMenuItems: View {
                 openWindow(value: InventoryID.brickLink(source))
             }
         }
-        Button("Duplicate to Library", systemImage: "plus.square.on.square") { window.duplicate(.brickLink(source), in: workspace) }
+        Button("Duplicate to Parts Lists", systemImage: "plus.square.on.square") { window.duplicate(.brickLink(source), in: workspace) }
         Button("Open on BrickLink", systemImage: "safari") { openURL(source.webPage) }
     }
 }

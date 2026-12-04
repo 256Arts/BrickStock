@@ -21,7 +21,7 @@ personal paths in commits.
   `BrickLink.ImportFormat`s: `.bsx` opens in place — outside the library it's a security-scoped `RecentFiles` entry
   listed in the sidebar's Library with an external marker (Remove from Library; no Open Recent) — BrickLink XML becomes a
   library inventory, CSV/TSV goes through `ImportTool` first. Importing into an inventory = drop/paste onto its lots
-  (`lotImportDestination`). Duplicate (`Workspace.duplicate`, "Name copy"; "Duplicate to Library" for BrickLink sources)
+  (`lotImportDestination`). Duplicate (`Workspace.duplicate`, "Name copy"; "Duplicate to Parts Lists" for BrickLink sources)
   continues with the copy; Export… = `fileExporter` of `ExportFile` (.bsx / BrickLink XML / CSV).
 - Undo: Edit > Undo/Redo (`AppCommands`) target the focused `InventoryDocument`'s UndoManager, not the window's.
   Window-level panels and selection live in `WindowModel`, exposed to commands via `focusedSceneValue`.

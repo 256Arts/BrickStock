@@ -125,7 +125,7 @@ struct AccountSettingsView: View {
                 }
             }
         } message: {
-            Text("Your downloaded store inventory, orders, wanted lists and carts are removed from this device, including changes you haven’t uploaded. Inventories saved to the library stay.")
+            Text("Your downloaded store inventory, orders, wanted lists and carts are removed from this device, including changes you haven’t uploaded. Inventories saved to Parts Lists stay.")
         }
     }
 }

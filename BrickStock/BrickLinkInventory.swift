@@ -61,6 +61,9 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                 let icon = model.refreshStatus.error != nil ? "bolt.horizontal.icloud"
                     : changed == 0 ? "checkmark.icloud" : "icloud.and.arrow.up"
                 Menu {
+                    Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
+                        .disabled(model.refreshStatus.isRefreshing)
+                    Divider()
                     Button("Discard Changes", systemImage: "arrow.uturn.backward", role: .destructive) {
                         confirmsDiscard = true
                     }
@@ -94,11 +97,13 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                 EmptyView()
             }
         } moreItems: {
-            if !model.isReadOnly {
+            if source != .store {
                 Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
                     .disabled(model.refreshStatus.isRefreshing)
-                Divider()
-                Button("Duplicate to Library", systemImage: "plus.square.on.square") { window.duplicate(.brickLink(source), in: workspace) }
+            }
+            if !model.isReadOnly {
+                if source != .store { Divider() }
+                Button("Duplicate to Parts Lists", systemImage: "plus.square.on.square") { window.duplicate(.brickLink(source), in: workspace) }
             }
             Button("Open on BrickLink", systemImage: "safari") { openURL(source.webPage) }
         }
@@ -148,21 +153,18 @@ struct RefreshStatusView: View {
             if status.isRefreshing {
                 ProgressView().controlSize(.mini)
                 Text("Updating…")
-            } else if let error = status.error {
-                Label("Couldn’t update: \(error)", systemImage: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
             } else if let report = status.report, report.storeChanges > 0 {
                 Text("^[\(report.storeChanges) lot](inflect: true) changed on BrickLink")
                 if !report.changedOnBrickLink.isEmpty {
                     showButton(.changedOnBrickLink(report.changedOnBrickLink))
                 }
             } else if let saved = status.savedEdits {
-                Text("Your edits were saved to the library")
+                Text("Your edits were saved to Parts Lists")
                 Button("Open") { window.selection = .inventory(saved) }
                     .buttonStyle(.borderless)
             }
             if conflicts > 0, !status.isRefreshing {
-                if status.error != nil || status.report?.storeChanges ?? 0 > 0 { Text(verbatim: "·") }
+                if status.report?.storeChanges ?? 0 > 0 { Text(verbatim: "·") }
                 Label("^[\(conflicts) conflict](inflect: true)", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
                     .foregroundStyle(.red)
                 showButton(.conflicts)
@@ -180,7 +182,7 @@ struct RefreshStatusView: View {
     /// Whether there's anything to show (the status bar adds a separator after it).
     static func isShown(for model: InventoryViewModel) -> Bool {
         let status = model.refreshStatus
-        return status.isRefreshing || status.error != nil || status.savedEdits != nil
+        return status.isRefreshing || status.savedEdits != nil
             || status.report?.storeChanges ?? 0 > 0 || !model.document.inventory.conflictedLots.isEmpty
     }
 }

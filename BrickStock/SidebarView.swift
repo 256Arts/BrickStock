@@ -45,7 +45,7 @@ struct SidebarView: View {
                     }
                 }
             } header: {
-                Text("Library")
+                Text("Parts Lists")
             }
         }
         .navigationTitle("BrickStock")
@@ -126,7 +126,7 @@ struct SidebarView: View {
 
     /// Forgets an external file; the file itself stays where it is.
     private func removeButton(_ uuid: UUID) -> some View {
-        Button("Remove from Library", systemImage: "minus.circle") { window.delete(.recent(uuid), in: workspace) }
+        Button("Remove from Parts Lists", systemImage: "minus.circle") { window.delete(.recent(uuid), in: workspace) }
     }
 }
 
@@ -176,7 +176,7 @@ private struct ExternalFileRow: View {
                     .accessibilityLabel("External File")
             }
         } icon: {
-            Image(systemName: "doc.text")
+            Image(systemName: "doc")
         }
         .help(file.path)
     }
@@ -207,7 +207,7 @@ private struct LibraryRow: View {
                 Text(item.name)
             }
         } icon: {
-            Image(systemName: item.isDownloaded ? "doc.text" : "icloud.and.arrow.down")
+            Image(systemName: item.isDownloaded ? "doc" : "icloud.and.arrow.down")
         }
     }
 

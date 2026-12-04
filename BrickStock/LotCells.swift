@@ -416,7 +416,7 @@ struct LotPicture: View {
     }
 }
 
-/// "12 lots · 340 items · $56.78 · 1.2 kg"
+/// "12 lots · 340 items · $56.78"
 struct StatisticsText: View {
     let statistics: BrickLink.Inventory.Statistics
     let currencyCode: String
@@ -430,14 +430,6 @@ struct StatisticsText: View {
         let lots = Text("^[\(statistics.lots) lot](inflect: true)")
         let items = Text("^[\(statistics.items) item](inflect: true)")
         let value = Text(statistics.value, format: .currency(code: currencyCode).precision(.fractionLength(priceDigits)))
-        return Text("\(lots) · \(items) · \(value)\(weight)")
-    }
-
-    private var weight: Text {
-        guard statistics.weight > 0 else { return Text(verbatim: "") }
-        let weight = Measurement(value: statistics.weight, unit: UnitMass.grams)
-            .formatted(.measurement(width: .abbreviated, usage: .general))
-        // A lower bound when some lots have no weight.
-        return statistics.isWeightMissing ? Text(verbatim: " · ≥ \(weight)") : Text(verbatim: " · \(weight)")
+        return Text("\(lots) · \(items) · \(value)")
     }
 }

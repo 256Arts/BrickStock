@@ -236,7 +236,7 @@ struct ConsolidationWalkView: View {
         Label {
             if location.isEmpty { Text("No Location").foregroundStyle(.secondary) } else { Text(location) }
         } icon: {
-            Image(systemName: "shippingbox")
+            Image(systemName: "tray")
         }
         .labelStyle(.titleAndIcon)
         .lineLimit(1)
