@@ -327,9 +327,9 @@ struct LotCard: View {
                     picture.frame(height: 64)
                     VStack(spacing: 2) {
                         title.lineLimit(2)
-                        details
-                        comment
+                        details()
                         alsoIn
+                        comment
                     }
                     .multilineTextAlignment(.center)
                     if let count { PickControls(count: count, quantity: lot.quantity, position: row.index) } else { amounts }
@@ -339,12 +339,23 @@ struct LotCard: View {
                     picture.frame(width: count == nil ? 56 : 84, height: count == nil ? 44 : 64)
                     VStack(alignment: .leading, spacing: 2) {
                         title.lineLimit(2)
-                        details
-                        comment
-                        alsoIn
+                        if let count {
+                            // Pick mode: what it is on the left, the pick UI on the right.
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    details()
+                                    comment
+                                    alsoIn
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                PickControls(count: count, quantity: lot.quantity, position: row.index)
+                            }
+                        } else {
+                            details(showsID: true)
+                            amounts
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let count { PickControls(count: count, quantity: lot.quantity, position: row.index) } else { amounts }
                 }
             }
         }
@@ -374,11 +385,12 @@ struct LotCard: View {
             .font(count == nil ? .body : .headline)
     }
 
-    private var details: some View {
+    private func details(showsID: Bool = false) -> some View {
         HStack(spacing: 4) {
             LotIndicator(row: row)
             LotTags(lot: lot)
-            Text("\(Text(lot.condition.title)) · \(lot.colorName)")
+            Text(showsID ? "\(Text(lot.condition.title)) · \(lot.colorName) · \(lot.itemID)"
+                         : "\(Text(lot.condition.title)) · \(lot.colorName)")
                 .lineLimit(1)
         }
         .font(.subheadline)
@@ -420,10 +432,15 @@ struct LotCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             case .rows:
-                VStack(alignment: .trailing, spacing: 2) {
-                    quantity
-                    price.font(.subheadline)
+                HStack(spacing: 4) {
+                    Text("\(quantity) × \(price)")
+                    if lot.sale != 0 {
+                        Text("\(lot.sale, format: .number)%")
+                            .foregroundStyle(lot.sale > 0 ? .green : .red)
+                    }
                 }
+                .font(.subheadline)
+                .lineLimit(1)
             }
         }
         .monospacedDigit()
