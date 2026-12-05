@@ -5,7 +5,7 @@ import SwiftUI
 /// values until Apply (a sheet would cover them; a popover invoked from a menu has nothing to point at). Plain field
 /// changes (Condition, Quantity, "+10%" on prices…) are edited directly in the cells and the inspector instead.
 enum EditTool: Hashable {
-    case consolidate, applySuggestedPrices, setSale, tierPrices, spreadCost, changeCurrency
+    case consolidate, applySuggestedPrices, setSale, doorbusters, tierPrices, spreadCost, changeCurrency
 
     /// Merging and spreading need several lots.
     var needsSeveralLots: Bool { self == .consolidate || self == .spreadCost }
@@ -61,7 +61,7 @@ extension InventoryViewModel {
             }
         }
         switch document.purpose {
-        case .store: return [.consolidate, .applySuggestedPrices, .setSale, .tierPrices, .spreadCost, .changeCurrency]
+        case .store: return [.consolidate, .applySuggestedPrices, .setSale, .doorbusters, .tierPrices, .spreadCost, .changeCurrency]
         case .collection: return [.consolidate, .changeCurrency]
         case .build: return [.consolidate]
         case .purchase: return [.consolidate, .spreadCost, .changeCurrency]
@@ -97,6 +97,7 @@ struct EditToolButtons: View {
         button("Apply Suggested Prices…", systemImage: "tag", .applySuggestedPrices)
             .keyboardShortcut("g", modifiers: [.shift, .command])
         button("Apply Sale Prices…", systemImage: "percent", .setSale)
+        button("Doorbuster Sales…", systemImage: "flame", .doorbusters)
         button("Set Tier Prices…", systemImage: "list.number", .tierPrices)
         button("Change Currency…", systemImage: "dollarsign.arrow.trianglehead.counterclockwise.rotate.90", .changeCurrency)
     }
@@ -121,6 +122,7 @@ struct EditToolView: View {
             case .consolidate: ConsolidateTool(model: model, request: request)
             case .applySuggestedPrices: SuggestedPricesTool(model: model, request: request)
             case .setSale: SalePricesTool(model: model, request: request)
+            case .doorbusters: DoorbustersTool(model: model, request: request)
             case .tierPrices: TierPricesTool(model: model, request: request)
             case .spreadCost: SpreadCostTool(model: model, request: request)
             case .changeCurrency: ChangeCurrencyTool(model: model)
@@ -602,6 +604,80 @@ private struct SalePricesTool: View {
         let filters = [rule.itemType.map { "Type \($0)" }, rule.categoryID.map { _ in "category" }, rule.condition?.capitalized,
                        rule.colorID.map { _ in "color" }].compactMap { $0 }
         return "\(rule.percent)%" + (filters.isEmpty ? "" : " · " + filters.joined(separator: ", "))
+    }
+}
+
+// MARK: Doorbusters
+
+/// A rotating handful of random lots over a minimum price, put on a bigger sale to bring customers in. Apply again
+/// (or Shuffle first) to rotate: lots still at the doorbuster percentage that aren't picked again go back to their
+/// regular sale (the global sales, else none).
+private struct DoorbustersTool: View {
+    let model: InventoryViewModel
+    let request: EditToolRequest
+    @AppStorage(SaleRules.key) private var sales = SaleRules()
+    @AppStorage("doorbusters.count") private var count = 5
+    @AppStorage("doorbusters.percent") private var percent = 30
+    @AppStorage("doorbusters.minimumPrice") private var minimumPrice = 1.0
+    @State private var seed = UInt64.random(in: .min ... .max)
+
+    var body: some View {
+        ToolPanel(model: model, title: "Doorbuster Sales", applyTitle: "Apply", request: request,
+                  options: [AnyHashable(count), percent, minimumPrice, seed, sales]) {
+            guard count > 0, percent != 0 else { return nil }
+            let picks = picks(), percent = percent, sales = sales
+            return .update(request.lots, actionName: String(localized: "Doorbuster Sales")) { lot, _ in
+                if picks.contains(lot.id) {
+                    lot.sale = percent
+                } else if lot.sale == percent {
+                    lot.sale = sales.percent(for: lot) ?? 0
+                }
+            }
+        } content: {
+            Section {
+                LabeledContent("Lots") {
+                    TextField("", value: $count, format: .number)
+                        .multilineTextAlignment(.trailing)
+                        .numberEntry()
+                }
+                LabeledContent("Sale (%)") {
+                    TextField("", value: $percent, format: .number)
+                        .multilineTextAlignment(.trailing)
+                        .numberEntry()
+                }
+                LabeledContent("Minimum Price (\(model.document.inventory.currencyCode))") {
+                    TextField("", value: $minimumPrice, format: .number)
+                        .multilineTextAlignment(.trailing)
+                        .numberEntry()
+                }
+                Button("Shuffle", systemImage: "shuffle") { seed = .random(in: .min ... .max) }
+            } footer: {
+                Text("Picks random lots priced at or above the minimum and puts them on sale. Apply again whenever you want to rotate them.")
+            }
+        }
+    }
+
+    /// The lots on sale this round: a stable function of the seed, so the preview and Apply agree.
+    private func picks() -> Set<BrickLink.Lot.ID> {
+        let lots = model.document.inventory.lots
+            .filter { request.lots.contains($0.id) && $0.status != .exclude && $0.quantity > 0 && $0.price >= minimumPrice }
+            .map(\.id)
+            .sorted { $0.uuidString < $1.uuidString }
+        var generator = SeededGenerator(state: seed)
+        return Set(lots.shuffled(using: &generator).prefix(max(count, 0)))
+    }
+}
+
+/// SplitMix64: the same seed always gives the same shuffle.
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }
 
