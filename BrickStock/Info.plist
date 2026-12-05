@@ -55,6 +55,20 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Lots dragged within the app (LotReference): onto a store location. -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>BrickStock Lot</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.256arts.brickstock.lot-reference</string>
+		</dict>
+	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>

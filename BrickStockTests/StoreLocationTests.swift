@@ -42,4 +42,18 @@ struct StoreLocationTests {
         let missing = lot.renameLocation("Z99", to: "A01", separator: ", ")
         #expect(!missing)
     }
+
+    @Test func moveLocation() {
+        var lot = lot("A01, B02", quantity: 1)
+        let fromSource = lot.moveLocation(from: "A01", to: "C03", separator: ", ")
+        #expect(fromSource && lot.remarks == "C03, B02")
+        let fromAll = lot.moveLocation(from: nil, to: "D04", separator: ", ")
+        #expect(fromAll && lot.remarks == "D04")
+        let same = lot.moveLocation(from: nil, to: "D04", separator: ", ")
+        #expect(!same)
+        let toNone = lot.moveLocation(from: "D04", to: "", separator: ", ")
+        #expect(toNone && lot.remarks.isEmpty)
+        let intoFirst = lot.moveLocation(from: "", to: "A01", separator: ", ")
+        #expect(intoFirst && lot.remarks == "A01")
+    }
 }

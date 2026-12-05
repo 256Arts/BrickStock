@@ -10,6 +10,7 @@ struct LotList: View {
             LotListRow(row: row, format: model.currencyFormat, tracksHave: model.document.purpose.tracksHave)
                 .excludedAppearance(row.lot)
                 .removedByProposal(model.isRemovedByProposal(row.id))
+                .lotDraggable(row, model: model)
                 .swipeActions {
                     if !model.isReadOnly {
                         Button("Delete", systemImage: "trash", role: .destructive) { model.delete([row.id]) }

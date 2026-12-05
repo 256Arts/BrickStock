@@ -1,5 +1,6 @@
 import BrickStoreKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A storage location in the store inventory: the lots whose remarks name it (`Lot.locations`). A lot in several
 /// locations counts in each. "" is No Location: lots with empty remarks.
@@ -78,7 +79,6 @@ struct LocationsView: View {
     @State private var locations: [StoreLocation]?
     /// The location whose name is being edited in its row.
     @State private var renaming: String?
-    @State private var renameError: String?
 
     var body: some View {
         if workspace.brickLinkCopies[.store] == nil {
@@ -94,11 +94,14 @@ struct LocationsView: View {
         let named = all.filter { !$0.name.isEmpty }.sorted(by: sort.areInIncreasingOrder)
         return List(selection: $window.selectedLocation) {
             if let unplaced {
-                LocationRow(location: unplaced, renaming: $renaming) { _ in }.tag(unplaced.name)
+                LocationRow(location: unplaced, renaming: $renaming) { _ in } drop: { move($0, to: "", in: document) }
+                    .tag(unplaced.name)
             }
             ForEach(named) { location in
-                LocationRow(location: location, renaming: $renaming) { rename(location.name, to: $0, in: document) }
-                    .tag(location.name)
+                LocationRow(location: location, renaming: $renaming) { rename(location.name, to: $0, in: document) } drop: {
+                    move($0, to: location.name, in: document)
+                }
+                .tag(location.name)
             }
         }
         .contextMenu(forSelectionType: String.self) { names in
@@ -111,10 +114,7 @@ struct LocationsView: View {
         .renameAction {
             if let name = window.selectedLocation, !name.isEmpty { renaming = name }
         }
-        .alert("Can’t Rename Location", isPresented: Binding { renameError != nil } set: { if !$0 { renameError = nil } }) {
-        } message: {
-            Text(renameError ?? "")
-        }
+
         // Two-line rows: macOS lists otherwise keep single-line row heights.
         .environment(\.defaultMinListRowHeight, 44)
         .overlay {
@@ -153,7 +153,7 @@ struct LocationsView: View {
         guard !newName.isEmpty, newName != location else { return }
         let separator = separator, trimmedSeparator = separator.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedSeparator.isEmpty ? !newName.contains(where: \.isWhitespace) : !newName.contains(trimmedSeparator) else {
-            renameError = String(localized: "A location name can’t contain “\(trimmedSeparator.isEmpty ? " " : trimmedSeparator)”, which separates locations in remarks.")
+            window.error = .init(title: "Can’t Rename Location", message: String(localized: "A location name can’t contain “\(trimmedSeparator.isEmpty ? " " : trimmedSeparator)”, which separates locations in remarks."))
             return
         }
         let ids = Set(document.inventory.lots.filter { $0.isIn(location: location, separator: separator) }.map(\.id))
@@ -163,7 +163,25 @@ struct LocationsView: View {
             })
             if window.selectedLocation == location { window.selectedLocation = newName }
         } catch {
-            renameError = error.localizedDescription
+            window.error = .init(title: "Can’t Rename Location", message: error.localizedDescription)
+        }
+    }
+
+    /// Moves dropped lots to `destination` ("" = No Location; one undo step): out of the location they were dragged
+    /// from, else out of every location they're in.
+    private func move(_ references: [LotReference], to destination: String, in document: InventoryDocument) -> Bool {
+        let sources = Dictionary(references.map { ($0.lot, $0.from) }) { first, _ in first }
+        let ids = Set(document.inventory.lots.lazy.map(\.id).filter { sources[$0] != nil })
+        guard document.state == .ready, !ids.isEmpty else { return false }
+        let separator = separator
+        do {
+            _ = try document.apply(.update(ids, actionName: String(localized: "Move to Location")) { lot, _ in
+                lot.moveLocation(from: sources[lot.id] ?? nil, to: destination, separator: separator)
+            })
+            return true
+        } catch {
+            window.error = .init(title: "Can’t Move Lots", message: error.localizedDescription)
+            return false
         }
     }
 
@@ -175,7 +193,10 @@ private struct LocationRow: View {
     let location: StoreLocation
     @Binding var renaming: String?
     let rename: (String) -> Void
+    /// Lots dropped onto the row move here.
+    let drop: ([LotReference]) -> Bool
     @State private var draft = ""
+    @State private var isTargeted = false
     @FocusState private var isFocused: Bool
 
     private var isRenaming: Bool { renaming == location.name && !location.name.isEmpty }
@@ -186,6 +207,9 @@ private struct LocationRow: View {
             Spacer(minLength: 8)
             LotPreviewStack(lots: location.previews)
         }
+        .contentShape(.rect)
+        .dropDestination(for: LotReference.self) { references, _ in drop(references) } isTargeted: { isTargeted = $0 }
+        .listRowBackground(isTargeted ? RoundedRectangle(cornerRadius: 8).fill(.tint.opacity(0.25)) : nil)
     }
 
     private var text: some View {
@@ -239,5 +263,35 @@ private struct LotPreviewStack: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// A store lot dragged onto a location (`LocationsView`), with the location its view was fixed to, if any. In-app only:
+/// lot IDs last a session.
+nonisolated struct LotReference: Codable, Transferable, Sendable {
+    let lot: BrickLink.Lot.ID
+    var from: String?
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .lotReference)
+    }
+}
+
+extension UTType {
+    nonisolated static let lotReference = UTType(exportedAs: "com.256arts.brickstock.lot-reference")
+}
+
+extension InventoryViewModel {
+    /// Lots drag onto Locations: the editable store inventory, outside pick mode.
+    var dragsToLocations: Bool { document.id == .brickLink(.store) && canEditLots && !isPicking }
+
+    func locationReference(_ row: LotRow) -> LotReference { LotReference(lot: row.id, from: location) }
+}
+
+extension View {
+    /// Makes a lot draggable onto a location, where that applies (`InventoryViewModel.dragsToLocations`).
+    @ViewBuilder
+    func lotDraggable(_ row: LotRow, model: InventoryViewModel) -> some View {
+        if model.dragsToLocations { draggable(model.locationReference(row)) } else { self }
     }
 }

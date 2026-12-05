@@ -272,6 +272,7 @@ struct LotGrid: View {
             lotCard
         } else {
             lotCard
+                .lotDraggable(row, model: model)
                 .onTapGesture { tap(row) }
                 .simultaneousGesture(TapGesture(count: 2).onEnded { edit(row) })
                 .accessibilityAddTraits(.isButton)

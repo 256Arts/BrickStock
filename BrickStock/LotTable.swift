@@ -26,7 +26,7 @@ struct LotTable: View {
 
     var body: some View {
         // Pick mode: clicking a row doesn't select it; the Picked column is what's there to press.
-        Table(rows, selection: model.isPicking ? .constant([]) : $model.selection, sortOrder: $model.sortOrder,
+        Table(of: LotRow.self, selection: model.isPicking ? .constant([]) : $model.selection, sortOrder: $model.sortOrder,
               columnCustomization: $columns) {
             Group {
                 // Shown in pick mode (and whenever it's turned on in the header menu).
@@ -128,6 +128,13 @@ struct LotTable: View {
                 textColumn(.dateLastSold, width: 90)
                 numberColumn(.weight)
                 textColumn(.alternateIDs, width: 110)
+            }
+        } rows: {
+            // Store lots drag onto Locations (the selection, when dragging a selected row).
+            if model.dragsToLocations {
+                ForEach(rows) { row in TableRow(row).draggable(model.locationReference(row)) }
+            } else {
+                ForEach(rows) { row in TableRow(row) }
             }
         }
         // Table rows cache their height; rebuild when the picture size changes.
