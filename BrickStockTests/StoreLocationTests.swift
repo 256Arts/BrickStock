@@ -30,4 +30,16 @@ struct StoreLocationTests {
     @Test func quotedEmptyLocationIsNoLocation() {
         #expect(InventoryViewModel.typedLocations(in: #"location:"" red"#).locations == [""])
     }
+
+    @Test func renameLocationKeepsOthersAndMerges() {
+        var lot = lot("A01, B02", quantity: 1)
+        let renamed = lot.renameLocation("A01", to: "C03", separator: ", ")
+        #expect(renamed)
+        #expect(lot.remarks == "C03, B02")
+        let merged = lot.renameLocation("C03", to: "B02", separator: ", ")
+        #expect(merged)
+        #expect(lot.remarks == "B02")
+        let missing = lot.renameLocation("Z99", to: "A01", separator: ", ")
+        #expect(!missing)
+    }
 }

@@ -57,7 +57,7 @@ personal paths in commits.
   Wanted Lists are list columns (`SidebarItem.listSection`): signed in, they make the window three columns (`ContentView.splitView`:
   sidebar | `OrdersView`/`CartsView`/`WantedListsView` (Sort menu) | `SourceDetail` of `WindowModel.selectedSource` — an order's
   `OrderView`, a cart's/list's lots; `compactColumn` drives the collapsed stack). Locations (under Store Inventory) is one too:
-  `LocationsView` (`StoreLocation`: lots + quantity + 5 biggest-lot picture previews per remarks location, "" = No Location) | the store's `InventoryView` fixed to
+  `LocationsView` (`StoreLocation`: lots + quantity + 5 biggest-lot picture previews per remarks location, "" = No Location; Rename = `Lot.renameLocation` over its lots, one undo step) | the store's `InventoryView` fixed to
   `WindowModel.selectedLocation` (`InventoryViewModel.location`, not a token); location filters/tokens also take "" (`location:""`). `brickLinkInventory(_:model:)` adds upload (`UploadSheet`: change summary → pasteboard XML for
   mass update + mass upload, in batches of 1,000 unless turned off (`Upload.batches`), browser → on return `Workspace.syncStore()` re-downloads and clears what BrickLink has; no honor system),
   changed-lots review, Duplicate to Library. Refresh (⌘R = `FocusedValues.refreshAction`, pull-to-refresh, on open/foreground when

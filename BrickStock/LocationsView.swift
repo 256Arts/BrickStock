@@ -76,6 +76,9 @@ struct LocationsView: View {
     @AppStorage("locations.sort") private var sort = LocationSort.name
     @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
     @State private var locations: [StoreLocation]?
+    /// The location whose name is being edited in its row.
+    @State private var renaming: String?
+    @State private var renameError: String?
 
     var body: some View {
         if workspace.brickLinkCopies[.store] == nil {
@@ -91,11 +94,26 @@ struct LocationsView: View {
         let named = all.filter { !$0.name.isEmpty }.sorted(by: sort.areInIncreasingOrder)
         return List(selection: $window.selectedLocation) {
             if let unplaced {
-                LocationRow(location: unplaced).tag(unplaced.name)
+                LocationRow(location: unplaced, renaming: $renaming) { _ in }.tag(unplaced.name)
             }
             ForEach(named) { location in
-                LocationRow(location: location).tag(location.name)
+                LocationRow(location: location, renaming: $renaming) { rename(location.name, to: $0, in: document) }
+                    .tag(location.name)
             }
+        }
+        .contextMenu(forSelectionType: String.self) { names in
+            // No Location is lots without one: nothing to rename.
+            if names.count == 1, let name = names.first, !name.isEmpty {
+                Button("Rename", systemImage: "pencil") { renaming = name }
+                    .disabled(document.state != .ready)
+            }
+        }
+        .renameAction {
+            if let name = window.selectedLocation, !name.isEmpty { renaming = name }
+        }
+        .alert("Can’t Rename Location", isPresented: Binding { renameError != nil } set: { if !$0 { renameError = nil } }) {
+        } message: {
+            Text(renameError ?? "")
         }
         // Two-line rows: macOS lists otherwise keep single-line row heights.
         .environment(\.defaultMinListRowHeight, 44)
@@ -107,6 +125,8 @@ struct LocationsView: View {
                 ProgressView()
             }
         }
+        // Undo/Redo for renames, also with no location selected.
+        .focusedSceneValue(document)
         .refreshable { await refresh() }
         .focusedSceneValue(\.refreshAction, RefreshAction(perform: refresh))
         .navigationTitle("Locations")
@@ -127,12 +147,38 @@ struct LocationsView: View {
         StoreLocation.all(in: lots, separator: separator)
     }
 
+    /// Renames the location in every lot's remarks (one undo step); an existing name merges the two.
+    private func rename(_ location: String, to newName: String, in document: InventoryDocument) {
+        let newName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !newName.isEmpty, newName != location else { return }
+        let separator = separator, trimmedSeparator = separator.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedSeparator.isEmpty ? !newName.contains(where: \.isWhitespace) : !newName.contains(trimmedSeparator) else {
+            renameError = String(localized: "A location name can’t contain “\(trimmedSeparator.isEmpty ? " " : trimmedSeparator)”, which separates locations in remarks.")
+            return
+        }
+        let ids = Set(document.inventory.lots.filter { $0.isIn(location: location, separator: separator) }.map(\.id))
+        do {
+            _ = try document.apply(.update(ids, actionName: String(localized: "Rename Location")) { lot, _ in
+                lot.renameLocation(location, to: newName, separator: separator)
+            })
+            if window.selectedLocation == location { window.selectedLocation = newName }
+        } catch {
+            renameError = error.localizedDescription
+        }
+    }
+
     /// Merges BrickLink's store into the downloaded copy (never discarding edits), like the lot table's Refresh.
     private func refresh() async { _ = try? await workspace.refresh(.store) }
 }
 
 private struct LocationRow: View {
     let location: StoreLocation
+    @Binding var renaming: String?
+    let rename: (String) -> Void
+    @State private var draft = ""
+    @FocusState private var isFocused: Bool
+
+    private var isRenaming: Bool { renaming == location.name && !location.name.isEmpty }
 
     var body: some View {
         HStack {
@@ -144,15 +190,35 @@ private struct LocationRow: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(FilterToken.locationName(location.name))
-                .fontWeight(.medium)
-                .foregroundStyle(location.name.isEmpty ? .secondary : .primary)
-                .lineLimit(1)
+            if isRenaming {
+                TextField("Name", text: $draft)
+                    .fontWeight(.medium)
+                    .focused($isFocused)
+                    .onSubmit(commit)
+                    .onAppear {
+                        draft = location.name
+                        isFocused = true
+                    }
+                    .onChange(of: isFocused) { if !isFocused { commit() } }
+            } else {
+                Text(FilterToken.locationName(location.name))
+                    .fontWeight(.medium)
+                    .foregroundStyle(location.name.isEmpty ? .secondary : .primary)
+                    .lineLimit(1)
+            }
             Text("^[\(location.lotCount) lot](inflect: true) · ^[\(location.quantity) item](inflect: true)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
+    }
+}
+
+extension LocationRow {
+    private func commit() {
+        guard isRenaming else { return }
+        renaming = nil
+        if draft != location.name { rename(draft) }
     }
 }
 
