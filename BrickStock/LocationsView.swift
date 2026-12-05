@@ -246,7 +246,7 @@ extension LocationRow {
     }
 }
 
-/// A location's biggest lots as overlapping picture tiles, the first on top.
+/// A location's biggest lots as overlapping pictures, the first on top.
 private struct LotPreviewStack: View {
     let lots: [BrickLink.Lot]
 
@@ -254,11 +254,9 @@ private struct LotPreviewStack: View {
         HStack(spacing: -14) {
             ForEach(Array(lots.enumerated()), id: \.element.id) { index, lot in
                 LotPicture(item: lot.item, color: lot.color)
-                    .padding(3)
                     .frame(width: 34, height: 34)
-                    .background(.white, in: .rect(cornerRadius: 8))
-                    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator) }
-                    .shadow(color: .black.opacity(0.12), radius: 1.5, x: 1)
+                    // Follows the picture's outline: separates overlapping parts without a tile behind them.
+                    .shadow(color: .black.opacity(0.25), radius: 1.5, x: 1)
                     .zIndex(Double(lots.count - index))
             }
         }
