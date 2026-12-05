@@ -47,7 +47,7 @@ struct ContentView: View {
             .screenshotModeStatus()
     }
 
-    /// Order, cart and wanted list sections are three columns — sidebar, list, selection — everything else two.
+    /// Order, cart, wanted list and location sections are three columns — sidebar, list, selection — everything else two.
     @ViewBuilder
     private var splitView: some View {
         if workspace.account.hasAccessToken, let section = window.selection?.listSection {
@@ -60,14 +60,20 @@ struct ContentView: View {
                     case .orders: OrdersView(kind: .received, window: window)
                     case .placedOrders: OrdersView(kind: .placed, window: window)
                     case .carts: CartsView(window: window)
+                    case .locations: LocationsView(window: window)
                     case .wantedLists, .storeInventory: WantedListsView(window: window)
                     }
                 }
                 .id(section)
                 .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 480)
             } detail: {
-                SourceDetail(section: section, source: window.selectedSource)
-                    .id(window.selectedSource)
+                if section == .locations {
+                    LocationDetail(location: window.selectedLocation)
+                        .id(window.selectedLocation)
+                } else {
+                    SourceDetail(section: section, source: window.selectedSource)
+                        .id(window.selectedSource)
+                }
             }
         } else {
             NavigationSplitView(preferredCompactColumn: Binding {
@@ -114,6 +120,19 @@ private struct SourceDetail: View {
     }
 }
 
+/// A store location's lots: the store inventory's lot table, narrowed to that location.
+private struct LocationDetail: View {
+    let location: String?
+
+    var body: some View {
+        if let location {
+            InventoryDetail(id: .brickLink(.store), location: location)
+        } else {
+            ContentUnavailableView("No Location Selected", systemImage: BrickLinkSection.locations.systemImage)
+        }
+    }
+}
+
 private struct DetailView: View {
     let selection: SidebarItem?
     @Environment(Workspace.self) private var workspace
@@ -138,6 +157,8 @@ struct InventoryDetail: View {
     let id: InventoryID
     /// Opens in pick mode (an order's Pick button).
     var startsPicking = false
+    /// Shows only the lots in this storage location ("" = No Location); Locations' detail.
+    var location: String?
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -145,7 +166,7 @@ struct InventoryDetail: View {
         if case let .brickLink(source) = id, workspace.brickLinkCopies[source] == nil {
             BrickLinkDownloadView(source: source)
         } else if let document = workspace.document(for: id) {
-            InventoryView(document: document, startsPicking: startsPicking)
+            InventoryView(document: document, startsPicking: startsPicking, location: location)
         } else {
             ContentUnavailableView("Inventory Not Found", systemImage: "questionmark.folder",
                                    description: Text("The file may have been moved or deleted."))

@@ -223,7 +223,7 @@ private struct FilledGauge: View {
 }
 
 /// A list column's Sort By menu.
-private struct SortMenu<Sort: CaseIterable & Identifiable & Hashable, Title: View>: View where Sort.AllCases: RandomAccessCollection {
+struct SortMenu<Sort: CaseIterable & Identifiable & Hashable, Title: View>: View where Sort.AllCases: RandomAccessCollection {
     @Binding var selection: Sort
     @ViewBuilder var title: (Sort) -> Title
 

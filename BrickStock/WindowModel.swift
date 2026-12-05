@@ -16,6 +16,7 @@ final class WindowModel {
         didSet {
             guard selection != oldValue else { return }
             selectedSource = nil
+            selectedLocation = nil
             // Collapsed (iPhone), a section with a list column opens on the list, anything else on its detail.
             compactColumn = switch selection {
             case nil: .sidebar
@@ -26,6 +27,10 @@ final class WindowModel {
     /// The order, cart or wanted list shown next to its list (those sections are three columns).
     var selectedSource: BrickLink.Source? {
         didSet { if selectedSource != nil, selectedSource != oldValue { compactColumn = .detail } }
+    }
+    /// The store location shown next to Locations' list; "" is No Location (lots with empty remarks).
+    var selectedLocation: String? {
+        didSet { if selectedLocation != nil, selectedLocation != oldValue { compactColumn = .detail } }
     }
     var selectedOrder: BrickLink.Order.ID? {
         get { if case let .order(id) = selectedSource { id } else { nil } }

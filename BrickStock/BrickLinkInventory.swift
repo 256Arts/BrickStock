@@ -220,6 +220,8 @@ struct ConflictSection: View {
 /// Downloads a BrickLink inventory that has no working copy yet.
 struct BrickLinkDownloadView: View {
     let source: BrickLink.Source
+    /// The title while downloading; the source's name if nil.
+    var title: String?
     @Environment(Workspace.self) private var workspace
     @State private var error: String?
     @State private var attempt = 0
@@ -241,7 +243,7 @@ struct BrickLinkDownloadView: View {
                 ProgressView("Downloading…")
             }
         }
-        .navigationTitle(workspace.title(for: source))
+        .navigationTitle(title ?? workspace.title(for: source))
         .task(id: attempt) {
             do {
                 _ = try await workspace.open(source)

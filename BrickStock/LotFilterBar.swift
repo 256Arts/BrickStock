@@ -19,8 +19,9 @@ struct LotFilterBar: View {
                 .foregroundStyle(.secondary)
             ForEach(Self.fields, id: \.self) { field in
                 let options = values[field] ?? []
-                // Hide pickers with nothing to choose, unless one of its values is applied.
-                if options.count > 1 || selection(field).wrappedValue != nil {
+                // Hide pickers with nothing to choose, unless one of its values is applied. A view fixed to one
+                // location (Locations) has no Location picker.
+                if options.count > 1 || selection(field).wrappedValue != nil, field != .remarks || model.location == nil {
                     picker(field, options: options)
                 }
             }
@@ -53,7 +54,7 @@ struct LotFilterBar: View {
             Text(Self.title(field)).tag(String?.none)
             Divider()
             ForEach(options) { option in
-                Text("\(option.value) (\(option.count))")
+                Text("\(field == .remarks ? FilterToken.locationName(option.value) : option.value) (\(option.count))")
                     .tag(String?.some(option.value))
             }
         }
@@ -97,13 +98,17 @@ struct LotFilterBar: View {
             var counts: [String: Int] = [:]
             for row in rows {
                 if field == .remarks {
-                    for location in row.lot.locations(separator: separator) { counts[location, default: 0] += 1 }
+                    let locations = row.lot.locations(separator: separator)
+                    // "" is No Location: lots with empty remarks.
+                    for location in locations.isEmpty ? [""] : locations { counts[location, default: 0] += 1 }
                 } else {
                     let text = field.displayText(row)
                     if !text.isEmpty { counts[text, default: 0] += 1 }
                 }
             }
-            result[field] = counts.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+            // No Location ("") last.
+            result[field] = counts.sorted { $0.key.isEmpty != $1.key.isEmpty ? !$0.key.isEmpty
+                : $0.key.localizedStandardCompare($1.key) == .orderedAscending }
                 .map { Option(value: $0.key, count: $0.value) }
         }
         return result

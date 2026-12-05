@@ -4,13 +4,14 @@ import SwiftUI
 /// The BrickLink account sources in the sidebar.
 nonisolated enum BrickLinkSection: String, CaseIterable, Identifiable, Hashable {
     case storeInventory
+    case locations
     case orders
     case wantedLists
     case carts
     case placedOrders
 
     /// Sections under “My BrickLink Store”.
-    static let store: [BrickLinkSection] = [.storeInventory, .orders]
+    static let store: [BrickLinkSection] = [.storeInventory, .locations, .orders]
     /// Sections for buying.
     static let buying: [BrickLinkSection] = [.wantedLists, .carts, .placedOrders]
 
@@ -19,6 +20,7 @@ nonisolated enum BrickLinkSection: String, CaseIterable, Identifiable, Hashable 
     var title: LocalizedStringResource {
         switch self {
         case .storeInventory: "Store Inventory"
+        case .locations: "Locations"
         case .orders: "Orders Received"
         case .placedOrders: "Orders Placed"
         case .wantedLists: "Wanted Lists"
@@ -29,6 +31,7 @@ nonisolated enum BrickLinkSection: String, CaseIterable, Identifiable, Hashable 
     var systemImage: String {
         switch self {
         case .storeInventory: "storefront"
+        case .locations: "tray.2"
         case .orders: "shippingbox"
         case .placedOrders: "bag"
         case .wantedLists: "heart"
@@ -44,8 +47,8 @@ nonisolated enum SidebarItem: Hashable {
 }
 
 extension SidebarItem {
-    /// The sections that list orders, carts or wanted lists in their own column, between the sidebar and
-    /// the selected one.
+    /// The sections that list orders, carts, wanted lists or store locations in their own column, between the
+    /// sidebar and the selected one.
     var listSection: BrickLinkSection? {
         switch self {
         case let .brickLink(section) where section != .storeInventory: section

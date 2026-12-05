@@ -95,7 +95,7 @@ struct SidebarView: View {
                 ? 0 : workspace.document(for: .brickLink(.store))?.lotChanges.changed ?? 0
         case .orders:
             workspace.actionableOrderCount
-        case .wantedLists, .carts, .placedOrders:
+        case .locations, .wantedLists, .carts, .placedOrders:
             0
         }
     }

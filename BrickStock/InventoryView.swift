@@ -15,17 +15,19 @@ struct InventoryView: View {
     private let isCompact = false
     #endif
 
-    /// - Parameter startsPicking: Opens in pick mode (an order's Pick button).
-    init(document: InventoryDocument, startsPicking: Bool = false) {
+    /// - Parameters:
+    ///   - startsPicking: Opens in pick mode (an order's Pick button).
+    ///   - location: Shows only the lots in this storage location ("" = No Location); Locations' detail.
+    init(document: InventoryDocument, startsPicking: Bool = false, location: String? = nil) {
         self.document = document
-        let model = InventoryViewModel(document: document)
+        let model = InventoryViewModel(document: document, location: location)
         model.isPicking = startsPicking
         self.model = model
     }
 
     var body: some View {
         brickLinkContent
-            .navigationTitle(document.title)
+            .navigationTitle(model.location.map(FilterToken.locationName) ?? document.title)
             .navigationSubtitle(subtitle)
             .purposeTitleMenu(document)
             .focusedSceneValue(document)
@@ -108,6 +110,9 @@ struct InventoryView: View {
                         }
                     } else if model.rows.isEmpty, model.isFiltered {
                         ContentUnavailableView.search
+                    } else if model.rows.isEmpty, model.location != nil {
+                        ContentUnavailableView("No Lots", systemImage: BrickLinkSection.locations.systemImage,
+                                               description: Text("No lots are in this location anymore."))
                     }
                 }
                 .safeAreaBar(edge: .top) { ScopeBar(model: model) }
@@ -356,13 +361,17 @@ struct FilterSuggestions: View {
         return result + found.map { FilterToken(location: $0) }
     }
 
-    /// The inventory's locations starting with `prefix`, in order, at most ten.
+    /// The inventory's locations starting with `prefix`, in order, at most ten; then "" (No Location) if lots have none.
     private static func locations(in inventory: BrickLink.Inventory, matching prefix: String) -> [String] {
         let separator = UserDefaults.standard.string(forKey: AppSettings.tagSeparator) ?? BrickLink.Lot.defaultTagSeparator
         let prefix = prefix.lowercased()
         let all = Set(inventory.lots.flatMap { $0.locations(separator: separator) })
-        return all.filter { prefix.isEmpty || $0.lowercased().hasPrefix(prefix) }
+        let found = all.filter { prefix.isEmpty || $0.lowercased().hasPrefix(prefix) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }.prefix(10).map { $0 }
+        // No Location, for lots with empty remarks.
+        let hasUnplaced = (prefix.isEmpty || FilterToken.locationName("").lowercased().hasPrefix(prefix))
+            && inventory.lots.contains { $0.locations(separator: separator).isEmpty }
+        return found + (hasUnplaced ? [""] : [])
     }
 }
 

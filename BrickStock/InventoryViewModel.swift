@@ -24,8 +24,21 @@ struct FilterToken: Identifiable, Hashable, Sendable {
     }
 
     var label: String {
-        if let location { return String(localized: "Location is \(location)") }
+        if let location { return location.isEmpty ? String(localized: "No Location") : String(localized: "Location is \(location)") }
         return followsOr ? String(localized: "or \(filter.label)") : filter.label
+    }
+
+    /// A location as a title or menu item: "" is No Location.
+    nonisolated static func locationName(_ location: String) -> String {
+        location.isEmpty ? String(localized: "No Location") : location
+    }
+}
+
+extension BrickLink.Lot {
+    /// Whether the lot is in `location` (one of its `locations`); "" matches lots without any (empty remarks).
+    nonisolated func isIn(location: String, separator: String) -> Bool {
+        let locations = locations(separator: separator)
+        return location.isEmpty ? locations.isEmpty : locations.contains(location)
     }
 }
 
@@ -34,6 +47,9 @@ struct FilterToken: Identifiable, Hashable, Sendable {
 @MainActor @Observable
 final class InventoryViewModel {
     let document: InventoryDocument
+    /// The storage location this view is fixed to ("" = No Location; Locations' detail). Not a removable token,
+    /// and not counted as filtering.
+    let location: String?
 
     var tokens: [FilterToken] = [] { didSet { if tokens != oldValue { refilter() } } }
     var searchText = "" { didSet { if searchText != oldValue { refilter() } } }
@@ -143,8 +159,9 @@ final class InventoryViewModel {
         let id: BrickLink.Lot.ID
     }
 
-    init(document: InventoryDocument) {
+    init(document: InventoryDocument, location: String? = nil) {
         self.document = document
+        self.location = location
     }
 
     var isFiltered: Bool { !filters.isEmpty || !locations.isEmpty || scope != .all || subset != nil }
@@ -152,15 +169,18 @@ final class InventoryViewModel {
     /// Token filters, then the text being typed (joined with "and"). Parsed once per change.
     private(set) var filters: [BrickLink.Filter] = []
 
-    /// The locations chosen as tokens or typed as `location:A01` (or `location:"Box 1"`): a lot must be in all of them.
+    /// The locations chosen as tokens or typed as `location:A01` (or `location:"Box 1"`; `location:""` = No Location):
+    /// a lot must be in all of them.
     var locations: [String] { tokens.compactMap(\.location) + Self.typedLocations(in: searchText).locations }
 
     /// The search text without its `location:` terms, and their values.
     nonisolated static func typedLocations(in text: String) -> (rest: String, locations: [String]) {
         var locations: [String] = []
         let rest = text.replacing(/(?i)\blocation:(?:"([^"]*)"|(\S+))/) { match in
-            let value = String(match.output.1 ?? match.output.2 ?? "")
-            if !value.isEmpty { locations.append(value) }
+            // Quoted may be empty: No Location.
+            if let quoted = match.output.1 { locations.append(String(quoted)) } else if let value = match.output.2 {
+                locations.append(String(value))
+            }
             return ""
         }
         return (rest, locations)
@@ -217,7 +237,8 @@ final class InventoryViewModel {
         filterTask?.cancel()
         filters = makeFilters()
         let inventory = document.inventory
-        let filters = filters, scope = Scope(scope: scope, purpose: document.purpose, locations: locations,
+        let filters = filters, scope = Scope(scope: scope, purpose: document.purpose,
+                                             locations: (location.map { [$0] } ?? []) + locations,
                                              separator: UserDefaults.standard.string(forKey: AppSettings.tagSeparator)
                                                  ?? BrickLink.Lot.defaultTagSeparator),
             subset = subset, order = sortOrder
@@ -256,8 +277,7 @@ final class InventoryViewModel {
         var rows = inventory.rows(matching: filters)
         if !scope.locations.isEmpty {
             rows.removeAll { row in
-                let lotLocations = row.lot.locations(separator: scope.separator)
-                return !scope.locations.allSatisfy(lotLocations.contains)
+                !scope.locations.allSatisfy { row.lot.isIn(location: $0, separator: scope.separator) }
             }
         }
         let counts = BrickLink.LotScope.Counts(rows, purpose: scope.purpose)
