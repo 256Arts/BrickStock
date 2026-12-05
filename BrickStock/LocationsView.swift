@@ -170,7 +170,7 @@ struct LocationsView: View {
     /// Moves dropped lots to `destination` ("" = No Location; one undo step): out of the location they were dragged
     /// from, else out of every location they're in.
     private func move(_ references: [LotReference], to destination: String, in document: InventoryDocument) -> Bool {
-        let sources = Dictionary(references.map { ($0.lot, $0.from) }) { first, _ in first }
+        let sources = Dictionary(references.flatMap { reference in reference.lots.map { ($0, reference.from) } }) { first, _ in first }
         let ids = Set(document.inventory.lots.lazy.map(\.id).filter { sources[$0] != nil })
         guard document.state == .ready, !ids.isEmpty else { return false }
         let separator = separator
@@ -264,10 +264,10 @@ private struct LotPreviewStack: View {
     }
 }
 
-/// A store lot dragged onto a location (`LocationsView`), with the location its view was fixed to, if any. In-app only:
+/// Store lots dragged onto a location (`LocationsView`), with the location their view was fixed to, if any. In-app only:
 /// lot IDs last a session.
 nonisolated struct LotReference: Codable, Transferable, Sendable {
-    let lot: BrickLink.Lot.ID
+    let lots: [BrickLink.Lot.ID]
     var from: String?
 
     static var transferRepresentation: some TransferRepresentation {
@@ -283,11 +283,15 @@ extension InventoryViewModel {
     /// Lots drag onto Locations: the editable store inventory, outside pick mode.
     var dragsToLocations: Bool { document.id == .brickLink(.store) && canEditLots && !isPicking }
 
-    func locationReference(_ row: LotRow) -> LotReference { LotReference(lot: row.id, from: location) }
+    /// What dragging the row carries: the whole selection if the row is part of it (like edits, `targets(for:)`).
+    func locationReference(_ row: LotRow) -> LotReference {
+        LotReference(lots: Array(targets(for: row.id)), from: location)
+    }
 }
 
 extension View {
-    /// Makes a lot draggable onto a location, where that applies (`InventoryViewModel.dragsToLocations`).
+    /// Makes a lot (with the selection it's in) draggable onto a location, where that applies
+    /// (`InventoryViewModel.dragsToLocations`). The payload is built when the drag starts.
     @ViewBuilder
     func lotDraggable(_ row: LotRow, model: InventoryViewModel) -> some View {
         if model.dragsToLocations { draggable(model.locationReference(row)) } else { self }
