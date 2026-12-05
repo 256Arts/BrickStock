@@ -102,27 +102,26 @@ struct LotMenuItems: View {
             if ids.count == 1, let id = ids.first {
                 Button("Edit Lot…", systemImage: "pencil") { model.editing = .init(id: id) }
             }
-            if ids.count == 1, let id = ids.first, let lot = model.row(for: id)?.lot {
-                FilterMenuItems(model: model, lot: lot)
-                Divider()
-            }
             Button("Change Item…", systemImage: "square.on.square.dashed") { model.catalogTask = .changeItem(ids) }
             Button("Change Color…", systemImage: "paintpalette") { model.catalogTask = .changeColor(ids) }
                 .disabled(!model.canChangeColor(of: ids))
-            if model.canPartOut(ids) {
-                Button("Part Out…", systemImage: "square.grid.3x3") { model.catalogTask = .partOut(ids) }
-            }
-            Divider()
-            if model.canToggleExclude(ids) {
-                Toggle("Exclude", systemImage: "eye.slash", isOn: model.statusToggle(.exclude, for: ids))
-            }
             Picker("Condition", selection: binding(\.condition, field: .condition)) {
                 ForEach(BrickLink.Condition.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
             }
             Picker("Stockroom", selection: binding(\.stockroom, field: .stockroom)) {
                 ForEach(BrickLink.Stockroom.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
             }
+            if ids.count == 1, let id = ids.first, let lot = model.row(for: id)?.lot {
+                Divider()
+                FilterMenuItems(model: model, lot: lot)
+            }
             Divider()
+            if model.canPartOut(ids) {
+                Button("Part Out…", systemImage: "square.grid.3x3") { model.catalogTask = .partOut(ids) }
+            }
+            if model.canToggleExclude(ids) {
+                Toggle("Exclude", systemImage: "eye.slash", isOn: model.statusToggle(.exclude, for: ids))
+            }
             EditToolButtons(model: model, ids: ids)
             Divider()
             Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(ids) }

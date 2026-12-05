@@ -332,7 +332,7 @@ struct LotCard: View {
                         comment
                     }
                     .multilineTextAlignment(.center)
-                    if let count { PickControls(count: count, quantity: lot.quantity, position: row.index) } else { amounts }
+                    if let count { PickControls(count: count, quantity: lot.quantity, position: row.index) } else { amounts.padding(.top, 4) }
                 }
             case .rows:
                 HStack(spacing: 12) {
@@ -352,7 +352,7 @@ struct LotCard: View {
                             }
                         } else {
                             details(showsID: true)
-                            amounts
+                            amounts.padding(.top, 4)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
