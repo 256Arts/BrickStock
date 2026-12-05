@@ -74,7 +74,7 @@ final class InventoryViewModel {
             switch self {
             case .filled: "Filled"
             case .overfilled: "Overfilled"
-            case .unfilled: "Unfilled"
+            case .unfilled: "Missing"
             }
         }
 
