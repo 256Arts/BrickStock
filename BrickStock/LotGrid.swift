@@ -204,7 +204,7 @@ struct LotGrid: View {
 
     private var columns: [GridItem] {
         // Pick mode's cards fit the count, stepper, quantity and check side by side.
-        let size: (CGFloat, CGFloat) = layout == .rows ? (300, 600) : model.isPicking ? (240, 300) : (140, 200)
+        let size: (CGFloat, CGFloat) = layout == .rows ? (280, 420) : model.isPicking ? (210, 250) : (140, 200)
         return [GridItem(.adaptive(minimum: size.0, maximum: size.1), spacing: 12, alignment: .top)]
     }
 
@@ -336,7 +336,7 @@ struct LotCard: View {
                 }
             case .rows:
                 HStack(spacing: 12) {
-                    picture.frame(width: count == nil ? 56 : 84, height: count == nil ? 44 : 64)
+                    picture.frame(width: count == nil ? 96 : 84, height: count == nil ? 76 : 64)
                     VStack(alignment: .leading, spacing: 2) {
                         title.lineLimit(2)
                         if let count {
@@ -439,7 +439,7 @@ struct LotCard: View {
                             .foregroundStyle(lot.sale > 0 ? .green : .red)
                     }
                 }
-                .font(.subheadline)
+                .font(.body)
                 .lineLimit(1)
             }
         }
