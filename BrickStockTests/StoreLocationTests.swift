@@ -57,3 +57,12 @@ struct StoreLocationTests {
         #expect(intoFirst && lot.remarks == "A01")
     }
 }
+
+extension StoreLocationTests {
+    @Test func previewCountScalesWithLots() {
+        #expect(StoreLocation.previewCount(lots: 49, min: 49, max: 51) == 4)
+        #expect(StoreLocation.previewCount(lots: 51, min: 49, max: 51) == 6)
+        #expect(StoreLocation.previewCount(lots: 4, min: 4, max: 250) == 1)
+        #expect(StoreLocation.previewCount(lots: 250, min: 4, max: 250) == 8)
+    }
+}

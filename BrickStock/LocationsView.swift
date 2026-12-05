@@ -8,15 +8,31 @@ nonisolated struct StoreLocation: Identifiable, Sendable {
     let name: String
     var lotCount = 0
     var quantity = 0
-    /// Its biggest lots (by quantity) with a picture, one per item and color, at most `previewCount`.
-    var previews: [BrickLink.Lot] { ranked.map(\.lot) }
+    /// The condition of all its lots; nil when they differ (shown as "Mixed") or it has none.
+    var condition: BrickLink.Condition?
+    var hasMixedCondition = false
+    /// Its biggest lots (by quantity) with a picture, one per item and color, at most `maxPreviewCount`;
+    /// `previewCount(min:max:)` says how many to show.
+    var previews: [BrickLink.Lot] { Array(ranked.prefix(previewCount)).map(\.lot) }
+    var previewCount = StoreLocation.targetPreviewCount
     private var ranked: [(key: BrickLink.Picture.Key, lot: BrickLink.Lot)] = []
 
     init(name: String) { self.name = name }
 
     var id: String { name }
 
-    static let previewCount = 5
+    static let targetPreviewCount = 5
+    static let maxPreviewCount = 8
+
+    /// Previews scale with a location's lot count on a log scale between the smallest and largest location, centered
+    /// on 5: a narrow spread (49…51 lots) gives 4…6, a wide one (4…250) gives 1…8. Never more than 8, never fewer than 1.
+    static func previewCount(lots: Int, min: Int, max: Int) -> Int {
+        guard min > 0, max > min, lots > 0 else { return targetPreviewCount }
+        let t = log(Double(lots) / Double(min)) / log(Double(max) / Double(min))
+        let spread = Swift.min(4, Swift.max(1, 1 + log2(Double(max) / Double(min)) / 2))
+        let count = Double(targetPreviewCount) - spread + t * 2 * spread
+        return Swift.min(maxPreviewCount, Swift.max(1, Int(count.rounded())))
+    }
 
     static func all(in lots: [BrickLink.Lot], separator: String) -> [StoreLocation] {
         var byName: [String: StoreLocation] = [:]
@@ -26,17 +42,29 @@ nonisolated struct StoreLocation: Identifiable, Sendable {
             for name in locations.isEmpty ? [""] : locations {
                 byName[name, default: StoreLocation(name: name)].lotCount += 1
                 byName[name]!.quantity += lot.quantity
+                byName[name]!.addCondition(lot.condition)
                 if let key { byName[name]!.addPreview(lot, key: key) }
             }
         }
+        let counts = byName.values.map(\.lotCount)
+        if let low = counts.min(), let high = counts.max() {
+            for name in byName.keys {
+                byName[name]!.previewCount = previewCount(lots: byName[name]!.lotCount, min: low, max: high)
+            }
+        }
         return Array(byName.values)
+    }
+
+    private var seenCondition = false
+    private mutating func addCondition(_ new: BrickLink.Condition) {
+        if !seenCondition { condition = new; seenCondition = true } else if condition != new { condition = nil; hasMixedCondition = true }
     }
 
     private mutating func addPreview(_ lot: BrickLink.Lot, key: BrickLink.Picture.Key) {
         if let same = ranked.firstIndex(where: { $0.key == key }) {
             guard ranked[same].lot.quantity < lot.quantity else { return }
             ranked.remove(at: same)
-        } else if ranked.count == Self.previewCount {
+        } else if ranked.count == Self.maxPreviewCount {
             guard let smallest = ranked.last, smallest.lot.quantity < lot.quantity else { return }
             ranked.removeLast()
         }
@@ -212,6 +240,12 @@ private struct LocationRow: View {
         .listRowBackground(isTargeted ? RoundedRectangle(cornerRadius: 8).fill(.tint.opacity(0.25)) : nil)
     }
 
+    private var conditionText: Text {
+        if location.hasMixedCondition { return Text(" · Mixed") }
+        if let condition = location.condition { return Text(" · \(Text(condition.title))") }
+        return Text("")
+    }
+
     private var text: some View {
         VStack(alignment: .leading, spacing: 2) {
             if isRenaming {
@@ -230,7 +264,7 @@ private struct LocationRow: View {
                     .foregroundStyle(location.name.isEmpty ? .secondary : .primary)
                     .lineLimit(1)
             }
-            Text("^[\(location.lotCount) lot](inflect: true) · ^[\(location.quantity) item](inflect: true)")
+            Text("^[\(location.lotCount) lot](inflect: true) · ^[\(location.quantity) item](inflect: true)\(conditionText)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
