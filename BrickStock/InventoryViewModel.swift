@@ -59,6 +59,9 @@ final class InventoryViewModel {
     var proposal: BrickLink.InventoryEdit.Preview? { didSet { if proposal != oldValue { updateShownRows() } } }
     /// The Print / Export PDF sheet.
     var isPrinting = false
+    /// Pick mode: lots lead with their picked count and check button, and clicking one doesn't select it
+    /// (`LotPicking`). Orders start in it from their page's Pick button.
+    var isPicking = false
 
     /// Filtered and sorted rows.
     private(set) var rows: [LotRow] = [] { didSet { updateShownRows() } }

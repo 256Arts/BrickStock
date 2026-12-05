@@ -5,6 +5,8 @@ import SwiftUI
 /// with editable cells. The inventory's purpose decides which columns show until customized.
 struct LotTable: View {
     @Bindable var model: InventoryViewModel
+    /// `model.shownRows`, less picked lots when pick mode hides them.
+    let rows: [LotRow]
     @Environment(Workspace.self) private var workspace
     /// Column order, widths and visibility, restored with the window; one layout per purpose.
     @SceneStorage private var columns: TableColumnCustomization<LotRow>
@@ -13,8 +15,9 @@ struct LotTable: View {
 
     @AppStorage(PictureSize.storageKey) private var pictureSize = PictureSize.medium.rawValue
 
-    init(model: InventoryViewModel) {
+    init(model: InventoryViewModel, rows: [LotRow]) {
         self.model = model
+        self.rows = rows
         purpose = model.document.purpose
         // Store keeps the key from before purposes: its defaults are the old ones.
         let key = purpose == .store ? "lotTableColumns" : "lotTableColumns.\(purpose.rawValue)"
@@ -22,7 +25,19 @@ struct LotTable: View {
     }
 
     var body: some View {
-        Table(model.shownRows, selection: $model.selection, sortOrder: $model.sortOrder, columnCustomization: $columns) {
+        // Pick mode: clicking a row doesn't select it; the Picked column is what's there to press.
+        Table(rows, selection: model.isPicking ? .constant([]) : $model.selection, sortOrder: $model.sortOrder,
+              columnCustomization: $columns) {
+            Group {
+                // Shown in pick mode (and whenever it's turned on in the header menu).
+                TableColumn(Text("Picked")) { (row: LotRow) in
+                    PickedCell(model: model, row: row)
+                        .environment(workspace)
+                }
+                .width(min: 120, ideal: 150)
+                .customizationID(Self.pickedColumn)
+                .defaultVisibility(.hidden)
+            }
             Group {
                 column(.index, width: 40) { row in
                     Text(row.index + 1, format: .number).foregroundStyle(.secondary)
@@ -121,8 +136,12 @@ struct LotTable: View {
         .id(model.tableGeneration)
         .lotContextMenu(model)
         .accessibilityIdentifier("Lots")
-        .safeAreaBar(edge: .top) { LotFilterBar(model: model) }
+        .onChange(of: model.isPicking, initial: true) {
+            columns[visibility: Self.pickedColumn] = model.isPicking ? .visible : .hidden
+        }
     }
+
+    private static let pickedColumn = "picked"
 
     /// - Parameter marksChanges: Highlight values changed since the difference base (editable
     ///   number and text cells do it themselves, as they do in the lot editor).
@@ -175,6 +194,37 @@ struct LotTable: View {
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
+        }
+    }
+}
+
+/// Pick mode's table cell: `picked / quantity` with a field and an "all picked" button.
+private struct PickedCell: View {
+    let model: InventoryViewModel
+    let row: LotRow
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        let count = model.pickCount(of: row, in: workspace.pickProgress)
+        let isPicked = count.wrappedValue >= row.lot.quantity
+        HStack(spacing: 4) {
+            TextField("Picked", value: count, format: .number)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(width: 56)
+            Text("/ \(row.lot.quantity)").monospacedDigit().lineLimit(1).fixedSize()
+            Spacer(minLength: 0)
+            Button {
+                count.wrappedValue = isPicked ? 0 : row.lot.quantity
+            } label: {
+                Image(systemName: isPicked ? "checkmark.circle.fill" : "checkmark.circle")
+                    .imageScale(.large)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(isPicked ? Color.accentColor : .secondary)
+            .accessibilityLabel(Text("All Picked"))
+            .accessibilityValue(isPicked ? Text("Picked") : Text("Not Picked"))
+            .accessibilityIdentifier("pickLot.\(row.index)")
         }
     }
 }

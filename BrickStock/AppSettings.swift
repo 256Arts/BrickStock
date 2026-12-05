@@ -15,8 +15,10 @@ enum AppSettings {
     static let newOrderNotifications = "orders.notifications"
     /// Upload Changes splits more than `BrickLink.Upload.defaultBatchSize` lots into batches; on until turned off.
     static let uploadInBatches = "upload.inBatches"
-    /// The picking sheet (`PickingView`) hides lots once they're picked; off until turned on.
+    /// Pick mode hides lots once they're picked; off until turned on.
     static let pickingHidesPicked = "picking.hidesPicked"
+    /// `LotViewMode`: how an inventory shows its lots (Table, Rows or Cards).
+    static let lotViewMode = "lots.viewMode"
     /// Joins remarks and comments when lots are consolidated, and splits a lot's remarks into its locations
     /// for picking; `BrickLink.Lot.defaultTagSeparator` (", ") until changed.
     static let tagSeparator = "lots.tagSeparator"

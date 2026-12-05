@@ -122,19 +122,29 @@ final class ScreenshotTests: XCTestCase {
         capture("04-orders")
     }
 
-    /// Picking that order: lots in walking order by bin, big rows to check off, and the progress bar.
+    /// Picking that order: its lots as cards in pick mode, in walking order by bin, checked off, and the progress bar.
     private func picking() {
         activate(pickButton, "the Pick button", shot: "05-picking")
+        setViewMode("Cards", shot: "05-picking")
         let first = app.descendants(matching: .any)["pickLot.2"]   // A01, the first bin on the walk
-        guard waitFor(first, "the picking sheet's lots", shot: "05-picking") else { return }
+        guard waitFor(first, "the pick mode's lots", shot: "05-picking") else { return }
         // A few lots in, so the shot shows both states and the progress bar under way.
         for position in [2, 3] {
-            let lot = app.descendants(matching: .any)["pickLot.\(position)"]
-            if lot.value as? String != "Picked" { press(lot) }
+            let check = app.buttons["pickLot.\(position)"]
+            if check.value as? String != "Picked" { press(check) }
         }
         settle(seconds: 3)   // pictures, and the check marks' transition
         capture("05-picking")
-        activate(control("Done"), "the picking sheet's Done button", shot: "06-build")
+        activate(control("Done"), "the pick bar's Done button", shot: "06-build")
+        setViewMode("Table", shot: "06-build")
+        settle()
+    }
+
+    /// View > Table, Rows or Cards from the toolbar (iPhone calls the table List).
+    private func setViewMode(_ mode: String, shot: String) {
+        activate(toolbarItem("View"), "the View menu", shot: shot)
+        let item = menuItem(mode)
+        if item.waitForExistence(timeout: 3) { press(item) } else { press(menuItem("List")) }
         settle()
     }
 

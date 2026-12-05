@@ -95,10 +95,12 @@ private struct SourceDetail: View {
         switch source {
         case let .order(orderID):
             NavigationStack(path: $path) {
-                OrderView(orderID: orderID) { path.append(OrderInventoryDestination(orderID: orderID)) }
-                    .navigationDestination(for: OrderInventoryDestination.self) { destination in
-                        InventoryDetail(id: .brickLink(.order(destination.orderID)))
-                    }
+                OrderView(orderID: orderID) { picking in
+                    path.append(OrderInventoryDestination(orderID: orderID, startsPicking: picking))
+                }
+                .navigationDestination(for: OrderInventoryDestination.self) { destination in
+                    InventoryDetail(id: .brickLink(.order(destination.orderID)), startsPicking: destination.startsPicking)
+                }
             }
         case let source?:
             InventoryDetail(id: .brickLink(source))
@@ -134,6 +136,8 @@ private struct DetailView: View {
 /// Shows an inventory by id (the main window's detail and inventory windows).
 struct InventoryDetail: View {
     let id: InventoryID
+    /// Opens in pick mode (an order's Pick button).
+    var startsPicking = false
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -141,7 +145,7 @@ struct InventoryDetail: View {
         if case let .brickLink(source) = id, workspace.brickLinkCopies[source] == nil {
             BrickLinkDownloadView(source: source)
         } else if let document = workspace.document(for: id) {
-            InventoryView(document: document)
+            InventoryView(document: document, startsPicking: startsPicking)
         } else {
             ContentUnavailableView("Inventory Not Found", systemImage: "questionmark.folder",
                                    description: Text("The file may have been moved or deleted."))

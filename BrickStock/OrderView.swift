@@ -1,28 +1,29 @@
 import BrickStoreKit
 import SwiftUI
 
-/// An order's lots shown as an inventory (lot table, editing, export), pushed from its page.
+/// An order's lots shown as an inventory (lot table, editing, export), pushed from its page; in pick mode
+/// from its Pick button.
 struct OrderInventoryDestination: Hashable {
     let orderID: String
+    var startsPicking = false
 }
 
 /// One page per order: who and what (buyer, total, shipping, address), its lots, then payment and
-/// totals. The order's next step is the primary toolbar action — Start Picking for paid received
-/// orders (the `PickingView` sheet), then shipping on BrickLink. The page only shows which lots are
-/// picked; an order with every lot picked counts as picked.
+/// totals. The order's next step is the primary toolbar action — shipping on BrickLink once picked. The page only
+/// shows which lots are picked: Pick opens its lots in pick mode; an order with every lot picked counts as picked.
 ///
 /// BrickLink doesn't let apps change an order's status (the desktop app can't either), so marking it
 /// packed or shipped opens the order list on bricklink.com (status is set there, not on the detail page).
 struct OrderView: View {
     let orderID: String
-    let openInventory: () -> Void
+    /// Pushes the order's lots as an inventory; `true` opens it in pick mode.
+    let openInventory: (_ picking: Bool) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(WindowModel.self) private var window
     @Environment(\.openURL) private var openURL
     /// In the order's own order: a lot's position is its key in `PickProgress`.
     @State private var lots: [BrickLink.Lot] = []
     @State private var loadError: String?
-    @State private var isPicking = false
     @State private var isFetchingAddress = false
     @State private var addressError: String?
 
@@ -52,7 +53,6 @@ struct OrderView: View {
             OrderDetailsSections(order: order)
         }
         .formStyle(.grouped)
-        .sheet(isPresented: $isPicking) { PickingView(order: order, lots: lots) }
         .navigationTitle(Text("Order #\(order.id)"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -89,7 +89,7 @@ struct OrderView: View {
             }
         } header: {
             HStack {
-                Button(action: openInventory) {
+                Button { openInventory(false) } label: {
                     HStack {
                         Text("\(order.lotCount) Lots \(Text("(\(order.itemCount) Items)").foregroundStyle(.secondary))")
                         Spacer()
@@ -132,7 +132,7 @@ struct OrderView: View {
     }
 
     private func pickButton(picked: Set<Int>) -> some View {
-        Button("Pick") { isPicking = true }
+        Button("Pick") { openInventory(true) }
             .disabled(lots.isEmpty)
     }
 

@@ -1,7 +1,7 @@
 import BrickStoreKit
 import SwiftUI
 
-/// The toolbar of an open inventory, grouped [source actions] [purpose actions] [Add Items] [More] [Inspector].
+/// The toolbar of an open inventory, grouped [source actions] [purpose actions] [Add Items] [View, More] [Inspector].
 /// One builder for local and BrickLink inventories so the groups keep their order.
 struct InventoryToolbar<SourceActions: View, MoreItems: View>: ToolbarContent {
     let model: InventoryViewModel
@@ -55,6 +55,10 @@ struct InventoryToolbar<SourceActions: View, MoreItems: View>: ToolbarContent {
                     .disabled(!isReady)
             }
             ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        ToolbarItem(placement: .primaryAction) {
+            LotViewMenu(model: model, isCompact: isCompact)
+                .disabled(!hasLots)
         }
         ToolbarItem(placement: .primaryAction) {
             Menu("More", systemImage: "ellipsis") {

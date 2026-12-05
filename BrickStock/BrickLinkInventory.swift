@@ -18,7 +18,6 @@ private struct BrickLinkInventoryModifier: ViewModifier {
     @Environment(WindowModel.self) private var window
     @Environment(\.openURL) private var openURL
     @State private var upload: UploadSheet.Request?
-    @State private var isPicking = false
     @State private var confirmsDiscard = false
 
     private var document: InventoryDocument { model.document }
@@ -32,16 +31,6 @@ private struct BrickLinkInventoryModifier: ViewModifier {
             .task(id: document.state) { await refreshIfStale() }
             .onReceive(NotificationCenter.default.publisher(for: .appDidBecomeActive)) { _ in
                 Task { await refreshIfStale() }
-            }
-            .sheet(isPresented: $isPicking) {
-                switch source {
-                case let .wantedList(id):
-                    PickingView(pickID: "wanted-\(id)", heading: document.title, countsHave: true, lots: document.inventory.lots)
-                case .allWantedLists:
-                    PickingView(pickID: "wanted-all", heading: document.title, countsHave: true, lots: document.inventory.lots)
-                default:
-                    EmptyView()
-                }
             }
             .sheet(item: $upload) { request in
                 UploadSheet(request: request) {
@@ -90,7 +79,8 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                     Text("This replaces your ^[\(changed) changed lot](inflect: true) with what’s on BrickLink. You can’t undo this.")
                 }
             case .wantedList, .allWantedLists:
-                Button { isPicking = true } label: { Text("Pick") }
+                Toggle("Pick", isOn: $model.isPicking)
+                    .toggleStyle(.button)
                     .help("Check lots off as you pick them")
                     .disabled(document.state != .ready || document.inventory.lots.isEmpty)
             case .order, .cart:

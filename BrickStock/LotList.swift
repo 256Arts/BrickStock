@@ -88,7 +88,7 @@ extension View {
     }
 }
 
-private struct LotMenuItems: View {
+struct LotMenuItems: View {
     let model: InventoryViewModel
     let ids: Set<BrickLink.Lot.ID>
 

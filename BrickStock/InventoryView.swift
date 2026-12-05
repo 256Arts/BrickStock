@@ -1,7 +1,7 @@
 import BrickStoreKit
 import SwiftUI
 
-/// An open inventory: the lot table (a list at compact width), filtering, and totals.
+/// An open inventory: its lots in the chosen view mode (`LotsView`), filtering, and totals or pick progress.
 struct InventoryView: View {
     let document: InventoryDocument
     @State private var model: InventoryViewModel
@@ -15,9 +15,12 @@ struct InventoryView: View {
     private let isCompact = false
     #endif
 
-    init(document: InventoryDocument) {
+    /// - Parameter startsPicking: Opens in pick mode (an order's Pick button).
+    init(document: InventoryDocument, startsPicking: Bool = false) {
         self.document = document
-        self.model = InventoryViewModel(document: document)
+        let model = InventoryViewModel(document: document)
+        model.isPicking = startsPicking
+        self.model = model
     }
 
     var body: some View {
@@ -82,7 +85,7 @@ struct InventoryView: View {
             }
             .lotImportDestination(model)
         case .ready:
-            lots
+            LotsView(model: model, isCompact: isCompact)
                 .lotImportDestination(model)
                 .overlay {
                     if model.rows.isEmpty, model.scope != .all, model.subset == nil, model.filters.isEmpty {
@@ -114,7 +117,7 @@ struct InventoryView: View {
                 .searchSuggestions { FilterSuggestions(model: model) }
                 .onSubmit(of: .search) { model.commitSearchText() }
                 .safeAreaBar(edge: .bottom) {
-                    StatusBar(model: model)
+                    if model.isPicking { PickBar(model: model) } else { StatusBar(model: model) }
                 }
                 .inspector(isPresented: inspectorIsPresented) {
                     if let tool = model.editTool {
@@ -131,17 +134,6 @@ struct InventoryView: View {
     private var inspectorIsPresented: Binding<Bool> {
         Binding { showsInspector || model.editTool != nil } set: { isPresented in
             if !isPresented, model.editTool != nil { model.editTool = nil } else { showsInspector = isPresented }
-        }
-    }
-
-    @ViewBuilder
-    private var lots: some View {
-        if isCompact {
-            LotList(model: model)
-        } else {
-            // Each purpose has its own column layout.
-            LotTable(model: model)
-                .id(document.purpose)
         }
     }
 

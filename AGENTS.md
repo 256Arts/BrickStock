@@ -25,8 +25,12 @@ personal paths in commits.
   continues with the copy; Export… = `fileExporter` of `ExportFile` (.bsx / BrickLink XML / CSV).
 - Undo: Edit > Undo/Redo (`AppCommands`) target the focused `InventoryDocument`'s UndoManager, not the window's.
   Window-level panels and selection live in `WindowModel`, exposed to commands via `focusedSceneValue`.
-- Lots: `InventoryViewModel` (per shown inventory) caches filtered/sorted rows keyed on `InventoryDocument.revision`; `LotTable`
-  (regular) and `LotList` (compact) share cells (`LotCells.swift`, commit-on-submit), context menu and `LotEditor`.
+- Lots: `InventoryViewModel` (per shown inventory) caches filtered/sorted rows keyed on `InventoryDocument.revision`; `LotsView`
+  shows them per `LotViewMode` (toolbar View menu / Mac View ⌘1–3, `AppSettings.lotViewMode`): Table = `LotTable` (regular) or
+  `LotList` (compact), Rows/Cards = `LotGrid` of `LotCard`s (click selects, double-click edits); they share cells (`LotCells.swift`,
+  commit-on-submit), context menu (`LotMenuItems`) and `LotEditor`. Pick mode (`model.isPicking`, any inventory): lots lead with
+  picked count + check (table: Picked column, no selection), the grid groups by `PickList.plan`, `PickBar` replaces the status bar;
+  progress in `workspace.pickProgress` under `model.pickID` by `LotRow.index`.
   Filtering = scope bar (`BrickLink.LotScope`: All/Changed/Needs Attention/Excluded, counts, empty ones hidden, opens on All)
   + plain search over `Filter.textFields`; field filters are tokens (suggestions, "Filter by This Color"). `field:value` still parses.
   `BrickLink.Status` (BSX) has no picker: Exclude/Extra are toggles (`statusToggle`), excluded rows dimmed, no Exclude on the
@@ -60,7 +64,7 @@ personal paths in commits.
 - Orders Received opens on To Do (`OrdersView`, `Workspace.fulfillmentQueue()`: To Pick → To Ship → Waiting for Payment,
   oldest first; refreshes reach back to the oldest queued order); All Orders = a list (Sort and Filter menu). The selected order shows `OrderView`
   (one page: summary + lots + payment/totals; next step = primary toolbar action; Open as Inventory pushes the lot table).
-  The page only shows picked state; picking is the `PickingView` sheet over it (by location, big rows; remarks split by
+  The page only shows picked state; its Pick button pushes the order's lots in pick mode (by location; remarks split by
   `AppSettings.tagSeparator` — also Consolidate's Combine joiner — are a lot's locations, `PickList.plan` picks it at a stop already on the route, card says "Also in"); `workspace.pickProgress` (iCloud KVS, per order ID) — all picked = "Picked" (local).
   BrickLink has no order-status API for the token (upstream can't either): Packed/Shipped = Open on BrickLink.
   `OrderAlerts` (opt-in, Settings > General): 15-min check while running + `BGAppRefreshTask` on iOS → notification for

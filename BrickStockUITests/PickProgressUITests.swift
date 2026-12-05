@@ -1,6 +1,6 @@
 import XCTest
 
-/// Orders open on To Do; Start Picking opens the picking sheet over the order, and pick progress outlives the app:
+/// Orders open on To Do; Pick opens the order's lots in pick mode, and pick progress outlives the app:
 /// a lot picked on one launch is still picked after relaunching. Runs against the offline demo
 /// account (`-screenshotMode`; `-keepPickProgress` keeps the first launch's progress).
 @MainActor
@@ -12,21 +12,21 @@ final class PickProgressUITests: XCTestCase {
         launch(app)
 
         openPaidOrder(app)
-        let start = app.buttons["Start Picking"]
-        XCTAssertTrue(start.waitForExistence(timeout: 30), "the order's next step is picking")
-        press(start)
+        let pick = app.buttons["Pick"].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 30), "the order page's Pick button")
+        press(pick)
 
-        let lot = app.descendants(matching: .any)["pickLot.0"].firstMatch
-        XCTAssertTrue(lot.waitForExistence(timeout: 30), "the picking sheet's lots")
+        let lot = app.buttons["pickLot.0"].firstMatch
+        XCTAssertTrue(lot.waitForExistence(timeout: 30), "the order's lots in pick mode")
         XCTAssertEqual(lot.value as? String, "Not Picked")
         press(lot)
         XCTAssertTrue(waitForValue(lot, "Picked"), "the lot is picked")
         XCTAssertTrue(text(app, "1 of 7 lots picked").waitForExistence(timeout: 5), "the pick progress bar")
         attachScreenshot(app, "Order Picking")
-        press(app.buttons["Done"].firstMatch)
+        // Back to the order's page.
+        press(app.buttons["Back"].firstMatch)
         let orderLot = app.descendants(matching: .any)["orderLot.0"].firstMatch
         XCTAssertTrue(waitForValue(orderLot, "Picked"), "the order's page shows the lot picked")
-        XCTAssertTrue(app.buttons["Continue Picking"].exists, "a partly picked order continues picking")
 
         app.terminate()
         app.launchArguments = ["-screenshotMode", "-keepPickProgress"]

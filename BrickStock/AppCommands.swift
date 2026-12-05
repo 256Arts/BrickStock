@@ -11,6 +11,7 @@ struct AppCommands: Commands {
     @FocusedValue(\.refreshAction) private var refresh
     @Environment(\.openWindow) private var openWindow
     @AppStorage(PictureSize.storageKey) private var pictureSize = PictureSize.medium.rawValue
+    @AppStorage(AppSettings.lotViewMode) private var viewMode = LotViewMode.table
 
     var body: some Commands {
         SidebarCommands()
@@ -85,6 +86,23 @@ struct AppCommands: Commands {
             // Bulk edits with options; plain field changes are edited in the cells and the inspector.
             EditToolButtons(model: inventory)
                 .disabled(inventory?.canEditLots != true || inventory?.document.inventory.lots.isEmpty != false)
+        }
+
+        CommandGroup(before: .toolbar) {
+            ForEach(Array(LotViewMode.allCases.enumerated()), id: \.element) { index, mode in
+                Toggle(isOn: Binding { viewMode == mode } set: { if $0 { viewMode = mode } }) {
+                    switch mode {
+                    case .table: Text("as Table")
+                    case .rows: Text("as Rows")
+                    case .cards: Text("as Cards")
+                    }
+                }
+                .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+            }
+            Divider()
+            Toggle("Pick Mode", isOn: Binding { inventory?.isPicking ?? false } set: { inventory?.isPicking = $0 })
+                .disabled(inventory == nil || document?.inventory.lots.isEmpty != false)
+            Divider()
         }
 
         CommandGroup(after: .toolbar) {
