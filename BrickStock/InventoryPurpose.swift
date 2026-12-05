@@ -105,7 +105,8 @@ struct PurposeActions: View {
         switch document.purpose {
         case .store: if case .brickLink = document.id { return false } else { return true }
         case .collection: return false
-        case .build, .purchase: return true
+        case .purchase: return true
+        case .build: return false
         }
     }
 
@@ -128,34 +129,13 @@ struct PurposeActions: View {
             Button("Mark Received", systemImage: "checkmark.circle") { model.markHaveComplete(model.actionTargets) }
                 .help(model.selection.isEmpty ? "Mark every lot as received" : "Mark the selected lots as received")
                 .disabled(progress.isComplete)
-        case .build:
-            BuildProgressMenu(model: model)
-        case .collection:
+        case .build, .collection:
             EmptyView()
         }
     }
 
     private var uploadableLots: Int {
         document.inventory.lots.count { $0.incomplete == nil && $0.status != .exclude }
-    }
-}
-
-/// "75%" with a gauge; the menu shows what's missing and marks lots as complete.
-private struct BuildProgressMenu: View {
-    @Bindable var model: InventoryViewModel
-
-    var body: some View {
-        Menu {
-            Toggle("Show Missing Parts Only", isOn: missingOnly)
-        } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-        }
-        .help("Filter")
-        .accessibilityLabel(Text("Filter"))
-    }
-
-    private var missingOnly: Binding<Bool> {
-        Binding { model.subset == .missing } set: { model.subset = $0 ? .missing : nil }
     }
 }
 

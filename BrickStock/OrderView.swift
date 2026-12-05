@@ -104,10 +104,6 @@ struct OrderView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the lots as an inventory")
-                if order.kind == .received {
-                    pickButton(picked: picked)
-                        .textCase(nil)
-                }
             }
         }
     }
@@ -129,11 +125,6 @@ struct OrderView: View {
         ToolbarItemGroup(placement: .secondaryAction) {
             if step == .ship { openOnBrickLink(order) }
         }
-    }
-
-    private func pickButton(picked: Set<Int>) -> some View {
-        Button("Pick") { openInventory(true) }
-            .disabled(lots.isEmpty)
     }
 
     private func openOnBrickLink(_ order: BrickLink.Order) -> some View {

@@ -32,7 +32,6 @@ struct LotsView: View {
     let isCompact: Bool
     @Environment(Workspace.self) private var workspace
     @AppStorage(AppSettings.lotViewMode) private var mode = LotViewMode.table
-    @AppStorage(AppSettings.pickingHidesPicked) private var hidesPicked = false
 
     var body: some View {
         let rows = shownRows
@@ -54,17 +53,19 @@ struct LotsView: View {
             if !isCompact { LotFilterBar(model: model) }
         }
         .overlay {
-            if model.isPicking, hidesPicked, rows.isEmpty, !model.shownRows.isEmpty {
-                ContentUnavailableView("All Lots Picked", systemImage: "checkmark.circle")
+            if model.fill != nil, model.hasFill, rows.isEmpty, !model.shownRows.isEmpty {
+                ContentUnavailableView("No Matching Lots", systemImage: "line.3.horizontal.decrease.circle")
             }
         }
-        .animation(.default, value: model.isPicking && hidesPicked ? rows.count : 0)
+        .animation(.default, value: model.fill != nil ? rows.count : 0)
     }
 
     private var shownRows: [LotRow] {
-        guard model.isPicking, hidesPicked else { return model.shownRows }
-        let picked = model.picked(workspace.pickProgress)
-        return model.shownRows.filter { !picked.contains($0.index) }
+        guard let fill = model.fill, model.hasFill else { return model.shownRows }
+        let progress = workspace.pickProgress
+        return model.shownRows.filter {
+            fill.matches(count: model.filledCount(of: $0, in: progress), quantity: $0.lot.quantity)
+        }
     }
 }
 
@@ -73,7 +74,6 @@ struct LotViewMenu: View {
     @Bindable var model: InventoryViewModel
     let isCompact: Bool
     @AppStorage(AppSettings.lotViewMode) private var mode = LotViewMode.table
-    @AppStorage(AppSettings.pickingHidesPicked) private var hidesPicked = false
 
     var body: some View {
         Menu("View", systemImage: mode.symbol(isCompact: isCompact)) {
@@ -85,9 +85,6 @@ struct LotViewMenu: View {
             .pickerStyle(.inline)
             Section {
                 Toggle("Pick Mode", systemImage: "checklist", isOn: $model.isPicking)
-                if model.isPicking {
-                    Toggle("Hide Picked", systemImage: "eye.slash", isOn: $hidesPicked)
-                }
             }
         }
         .help("Choose how lots are shown")

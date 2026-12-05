@@ -15,6 +15,8 @@ struct LotFilterBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            Text("Filters:")
+                .foregroundStyle(.secondary)
             ForEach(Self.fields, id: \.self) { field in
                 let options = values[field] ?? []
                 // Hide pickers with nothing to choose, unless one of its values is applied.
@@ -22,6 +24,7 @@ struct LotFilterBar: View {
                     picker(field, options: options)
                 }
             }
+            if model.hasFill { fillPicker }
             Spacer(minLength: 0)
         }
         .padding(.horizontal)
@@ -30,6 +33,19 @@ struct LotFilterBar: View {
             values = await Self.values(in: model.document.inventory, separator: separator)
         }
         .accessibilityIdentifier("LotFilterBar")
+    }
+
+    private var fillPicker: some View {
+        Picker("Fill", selection: $model.fill) {
+            Text("Fill").tag(InventoryViewModel.Fill?.none)
+            Divider()
+            ForEach(InventoryViewModel.Fill.allCases) { fill in
+                Text(fill.title).tag(InventoryViewModel.Fill?.some(fill))
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
     }
 
     private func picker(_ field: LotField, options: [Option]) -> some View {

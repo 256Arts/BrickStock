@@ -35,8 +35,12 @@ private struct SelectionSummary: View {
         let code = model.document.inventory.currencyCode
         Form {
             Section {
-                Text("^[\(model.selection.count) lot](inflect: true) selected")
-                    .font(.headline)
+                HStack {
+                    Text("^[\(model.selection.count) lot](inflect: true) selected")
+                        .font(.headline)
+                    Spacer()
+                    Button("Clear") { model.selection = [] }
+                }
             }
             SelectionFields(model: model, ids: model.selection)
             Section {

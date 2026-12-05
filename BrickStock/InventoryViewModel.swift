@@ -62,6 +62,42 @@ final class InventoryViewModel {
     /// Pick mode: lots lead with their picked count and check button, and clicking one doesn't select it
     /// (`LotPicking`). Orders start in it from their page's Pick button.
     var isPicking = false
+    /// The filter bar's Fill menu (pick mode and Build/Purchase inventories); nil shows every lot.
+    var fill: Fill?
+
+    /// How full a lot is: units picked (pick mode) or had, against its quantity. Filled includes overfilled.
+    enum Fill: String, CaseIterable, Identifiable {
+        case filled, overfilled, unfilled
+        var id: Self { self }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .filled: "Filled"
+            case .overfilled: "Overfilled"
+            case .unfilled: "Unfilled"
+            }
+        }
+
+        func matches(count: Int, quantity: Int) -> Bool {
+            switch self {
+            case .filled: count >= quantity
+            case .overfilled: count > quantity
+            case .unfilled: count < quantity
+            }
+        }
+    }
+
+    /// Whether the Fill menu applies: pick mode, or an inventory tracking Have.
+    var hasFill: Bool {
+        isPicking || document.purpose == .build || document.purpose == .purchase
+    }
+
+    /// Filled units of the row's lot: picked in pick mode, else `Lot.have`.
+    func filledCount(of row: LotRow, in progress: PickProgress) -> Int {
+        guard isPicking else { return max(row.lot.have, 0) }
+        let have = pickCountsHave ? max(row.lot.have, 0) : 0
+        return max(progress.count(at: row.index, quantity: row.lot.quantity, in: pickID), have)
+    }
 
     /// Filtered and sorted rows.
     private(set) var rows: [LotRow] = [] { didSet { updateShownRows() } }

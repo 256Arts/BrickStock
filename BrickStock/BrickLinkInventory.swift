@@ -78,12 +78,7 @@ private struct BrickLinkInventoryModifier: ViewModifier {
                 } message: {
                     Text("This replaces your ^[\(changed) changed lot](inflect: true) with what’s on BrickLink. You can’t undo this.")
                 }
-            case .wantedList, .allWantedLists:
-                Toggle("Pick", isOn: $model.isPicking)
-                    .toggleStyle(.button)
-                    .help("Check lots off as you pick them")
-                    .disabled(document.state != .ready || document.inventory.lots.isEmpty)
-            case .order, .cart:
+            case .wantedList, .allWantedLists, .order, .cart:
                 EmptyView()
             }
         } moreItems: {
