@@ -1,0 +1,24 @@
+{
+  "originHash" : "1ed8efd0d45c12f490761dbcaa4dc0ab7c68a6da62a9fb71703950b42d31bd57",
+  "pins" : [
+    {
+      "identity" : "brickkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/256Arts/BrickKit",
+      "state" : {
+        "branch" : "main",
+        "revision" : "efbcf3bdf7adf32b2271640d8fbebc5566c7bf91"
+      }
+    },
+    {
+      "identity" : "pricehistorykit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/256Arts/PriceHistoryKit",
+      "state" : {
+        "revision" : "e9069e4065f5885fa9d9a69d87abe6fe2cda6c98",
+        "version" : "1.1.0"
+      }
+    }
+  ],
+  "version" : 3
+}
