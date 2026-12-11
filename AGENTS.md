@@ -56,7 +56,7 @@ personal paths in commits.
   the description, bundle discount tiers. `ListingPricing`: the pricing strategy's price guide value (or the lot's price for
   commented/no-data lots) in the system currency + listing Adjust By/Minimum, round whole numbers, no currency shown.
 - Bulk edits: field changes are direct — cells and the inspector's multi-selection fields (`SelectionFields`, mixed =
-  "Multiple") take values or relative entries (`BrickLink.NumberEntry`: "+10%", "×2" → `InventoryEdit.enter`). Edits with
+  "Multiple") take values or relative entries (`BrickLink.NumericOperation(entry:)`: "+10%", "×2" → `InventoryEdit.modify`). Edits with
   options (`EditTools.swift`: Consolidate, Suggested Prices, Apply Sale Prices, Tier Prices, Spread Cost, Currency) open a
   `ToolPanel` in the inspector (not a sheet: it'd hide the preview; not a popover: menus give it no anchor; Consolidate/Spread Cost need 2+ lots); its preview's `proposedLots`/`removedLots` → `InventoryViewModel.proposal` → `shownRows`,
   tinted in place until Apply. They're Edit-menu / context / More-menu items — no Tools menu. Consolidate > As I Go… =
@@ -81,7 +81,7 @@ personal paths in commits.
   oldest first; refreshes reach back to the oldest queued order); All Orders = a list (Sort and Filter menu). The selected order shows `OrderView`
   (one page: summary + lots + payment/totals; next step = primary toolbar action; Open as Inventory pushes the lot table).
   The page only shows picked state; its Pick button pushes the order's lots in pick mode (by location; remarks split by
-  `AppSettings.tagSeparator` — also Consolidate's Combine joiner — are a lot's locations, `PickList.plan` picks it at a stop already on the route, card says "Also in"); `workspace.pickProgress` (iCloud KVS, per order ID) — all picked = "Picked" (local).
+  commas (`Lot.locations`) are a lot's locations, `PickList.plan` picks it at a stop already on the route, card says "Also in"); `workspace.pickProgress` (iCloud KVS, per order ID) — all picked = "Picked" (local).
   BrickLink has no order-status API for the token (upstream can't either): Packed/Shipped = Open on BrickLink.
   `OrderAlerts` (opt-in, Settings > General): 15-min check while running + `BGAppRefreshTask` on iOS → notification for
   new received orders; icon badge = orders to pick, ship or invoice (same as the sidebar badge).

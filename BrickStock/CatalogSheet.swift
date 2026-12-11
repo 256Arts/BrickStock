@@ -76,7 +76,7 @@ struct ChangeItemView: View {
     }
 
     private func change(to item: BrickLink.Item) {
-        model.apply(.changeItem(item, lots: ids))
+        model.apply(.set(values: [.item(to: item)], lots: ids))
         dismiss()
     }
 }
@@ -122,7 +122,7 @@ struct ChangeColorView: View {
     private func change(to color: BrickLink.Color) {
         // Colorless items keep "(Not Applicable)".
         let targets = Set(model.document.inventory.lots.filter { ids.contains($0.id) && $0.item?.itemType?.hasColors != false }.map(\.id))
-        model.apply(.set([.color(color)], lots: targets))
+        model.apply(.set(values: [.color(to: .color(color))], lots: targets))
         dismiss()
     }
 }

@@ -218,14 +218,14 @@ struct MarketplaceListingSheet: View {
     /// The system currency listings are priced in, if there's an exchange rate for it (else US dollars).
     private var currencyCode: String {
         let code = Locale.current.currency?.identifier ?? "USD"
-        return workspace.exchangeRates.rate(for: code) == nil ? "USD" : code
+        return workspace.exchangeRates.rate(from: "USD", to: code) == nil ? "USD" : code
     }
 
     private var pricing: ListingPricing {
         let rates = workspace.exchangeRates
         return ListingPricing(strategy: strategy, adjustment: adjustment, minimumPrice: minimumPrice, vatType: vat,
-                              guides: guides, guideRate: rates.rate(for: currencyCode) ?? 1,
-                              lotRate: rates.crossRate(from: model.document.inventory.currencyCode, to: currencyCode) ?? 1)
+                              guides: guides, guideRate: rates.rate(from: "USD", to: currencyCode) ?? 1,
+                              lotRate: rates.rate(from: model.document.inventory.currencyCode, to: currencyCode) ?? 1)
     }
 
     private var options: MarketplaceListing.Options {

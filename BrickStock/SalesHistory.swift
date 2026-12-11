@@ -19,7 +19,7 @@ final class SalesHistoryLoader {
     private(set) var isLoading = false
     private(set) var failure: String?
 
-    func load(_ key: BrickLink.PriceGuide.Key?, rates: ExchangeRates) async {
+    func load(_ key: BrickLink.PriceGuide.Key?, rates: ExchangeRateStore) async {
         self.key = key
         failure = nil
         guard let key else { history = nil; return }

@@ -473,17 +473,17 @@ enum ConsolidateDestinationChoice: CaseIterable, Hashable {
 struct ConsolidateOptions: View {
     @Binding var destination: ConsolidateDestinationChoice
     @Binding var keepsEmptyLots: Bool
-    @Binding var modes: BrickLink.FieldMergeModes
+    @Binding var modes: BrickLink.MergePolicy
     /// The walk picks the lot to keep itself (the one in the drawer that most needs it).
     var choosesDestination = true
 
-    /// Merge modes with quantities left to the consolidation itself; `keepsLocations` combines the remarks (storage locations).
-    static func defaultModes(keepsLocations: Bool) -> BrickLink.FieldMergeModes {
-        var modes = BrickLink.FieldMergeModes(.mergeText)
-        modes[.quantity] = .ignore
-        // Consolidating moves stock; it leaves prices alone unless asked (Weighted Average).
-        for field: LotField in [.price, .cost, .tierP1, .tierP2, .tierP3] { modes[field] = .ignore }
-        if !keepsLocations { modes[.remarks] = .ignore }
+    /// Merge modes: the least lossy for each field, with prices left alone unless asked (Average); `keepsLocations` combines
+    /// the remarks (storage locations). Quantities are always added up by the consolidation itself.
+    static func defaultModes(keepsLocations: Bool) -> BrickLink.MergePolicy {
+        var modes = BrickLink.MergePolicy.combining
+        // Consolidating moves stock; it leaves prices alone unless asked.
+        for field: LotField in [.price, .cost, .tierP1, .tierP2, .tierP3] { modes[field] = .keep }
+        if !keepsLocations { modes[.remarks] = .keep }
         return modes
     }
 
@@ -505,8 +505,9 @@ struct ConsolidateOptions: View {
         Section("When Merging Fields") {
             ForEach(Self.fields, id: \.self) { field in
                 Picker(field.title, selection: Binding { modes[field] } set: { modes[field] = $0 }) {
-                    Text("Keep Destination").tag(BrickLink.MergeMode.ignore)
-                    ForEach(BrickLink.FieldMergeModes.possibleModes(for: field), id: \.self) { Text($0.title).tag($0) }
+                    ForEach(BrickLink.MergePolicy.supportedModes(for: field), id: \.self) {
+                        Text($0.title(for: field.mergeKind)).tag($0)
+                    }
                 }
             }
         }
@@ -518,32 +519,18 @@ private struct ConsolidateTool: View {
     let request: EditToolRequest
     @State private var destination = ConsolidateDestinationChoice.first
     @State private var keepsEmptyLots = false
-    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
     @State private var modes = ConsolidateOptions.defaultModes(keepsLocations: true)
     @AppStorage(AppSettings.pricingStrategy) private var strategy = BrickLink.PricingStrategy()
 
     var body: some View {
         ToolPanel(model: model, title: "Consolidate Lots", applyTitle: "Consolidate", request: request,
-                  options: [AnyHashable(destination), keepsEmptyLots, modes, separator]) {
+                  options: [AnyHashable(destination), keepsEmptyLots, modes]) {
             var modes = modes
-            modes.separator = separator
             modes.rounding = strategy.rounding
             modes.currencyCode = model.document.inventory.currencyCode
-            return .consolidate(model.ordered(request.lots), into: destination.value, modes: modes, keepEmptyLots: keepsEmptyLots)
+            return .consolidate(lots: model.ordered(request.lots), into: destination.value, policy: modes, keepEmptyLots: keepsEmptyLots)
         } content: {
             ConsolidateOptions(destination: $destination, keepsEmptyLots: $keepsEmptyLots, modes: $modes)
-        }
-    }
-}
-
-private extension BrickLink.MergeMode {
-    var title: LocalizedStringKey {
-        switch self {
-        case .ignore: "Keep Destination"
-        case .copy: "Use Source"
-        case .merge: "Fill if Empty"
-        case .mergeAverage: "Weighted Average"
-        case .mergeText: "Combine"
         }
     }
 }
@@ -620,7 +607,7 @@ private struct SalePricesTool: View {
         ToolPanel(model: model, title: "Apply Sale Prices", applyTitle: "Apply", request: request, options: sales) {
             guard !sales.rules.isEmpty else { return nil }
             let sales = sales
-            return .update(request.lots, actionName: String(localized: "Apply Sale Prices")) { lot, _ in sales.apply(to: &lot) }
+            return model.document.updateEdit(request.lots, actionName: String(localized: "Apply Sale Prices")) { sales.apply(to: &$0) }
         } content: {
             Section {
                 if sales.rules.isEmpty {
@@ -662,9 +649,9 @@ private struct DoorbustersTool: View {
                   options: [AnyHashable(lotPercent), percent, minimumPrice, seed, sales]) {
             guard lotPercent > 0, percent != 0 else { return nil }
             let picks = picks(), percent = percent, sales = sales
-            return .update(request.lots, actionName: String(localized: "Doorbuster Sales")) { lot, _ in
+            return model.document.updateEdit(request.lots, actionName: String(localized: "Doorbuster Sales")) { lot in
                 if picks.contains(lot.id) {
-                    lot.sale = percent
+                    lot.sale = min(max(percent, 0), 99)
                 } else if lot.sale == percent {
                     lot.sale = sales.percent(for: lot) ?? 0
                 }
@@ -725,11 +712,11 @@ private struct SpreadCostTool: View {
     let model: InventoryViewModel
     let request: EditToolRequest
     @State private var amount = 0.0
-    @State private var byWeight = false
+    @State private var share = BrickLink.CostShare.value
 
     var body: some View {
-        ToolPanel(model: model, title: "Spread Cost", request: request, options: [AnyHashable(amount), byWeight]) {
-            amount > 0 ? .spreadCost(request.lots, amount: amount, byWeight: byWeight) : nil
+        ToolPanel(model: model, title: "Spread Cost", request: request, options: [AnyHashable(amount), share]) {
+            amount > 0 ? .spreadCost(amount: amount, lots: request.lots, share: share) : nil
         } content: {
             Section {
                 LabeledContent("Total Cost (\(model.document.inventory.currencyCode))") {
@@ -737,12 +724,13 @@ private struct SpreadCostTool: View {
                         .multilineTextAlignment(.trailing)
                         .numberEntry()
                 }
-                Picker("Distribute by", selection: $byWeight) {
-                    Text("Price").tag(false)
-                    Text("Weight").tag(true)
+                Picker("Distribute by", selection: $share) {
+                    Text("Price").tag(BrickLink.CostShare.value)
+                    Text("Weight").tag(BrickLink.CostShare.weight)
+                    Text("Quantity").tag(BrickLink.CostShare.quantity)
                 }
             } footer: {
-                Text("Divides the total over the lots’ unit costs, in proportion to their price or weight.")
+                Text("Divides the total over the lots’ unit costs, in proportion to their price, weight or quantity.")
             }
         }
     }
@@ -757,7 +745,12 @@ private struct TierPricesTool: View {
 
     var body: some View {
         ToolPanel(model: model, title: "Set Tier Prices", request: request, options: percents) {
-            .setTierPricesRelative(request.lots, percentOff: percents)
+            let tiers: [(LotField, Double)] = zip([LotField.tierP1, .tierP2, .tierP3], percents).filter { $0.1 != 0 }
+            guard !tiers.isEmpty else { return nil }
+            // Each tier price is the lot's price less its discount.
+            return .group(edits: tiers.map { field, percent in
+                .modify(field: field, operation: .relative(to: .price, percent: -percent), lots: request.lots)
+            }, name: String(localized: "Set Tier Prices"))
         } content: {
             Section {
                 ForEach(0 ..< 3, id: \.self) { tier in
@@ -791,7 +784,7 @@ private struct ChangeCurrencyTool: View {
         let current = model.document.inventory.currencyCode
         // The rate is part of the options so the preview updates once rates have downloaded.
         ToolPanel(model: model, title: "Change Currency", request: nil,
-                  options: [AnyHashable(code), rates.crossRate(from: current, to: code)]) {
+                  options: [AnyHashable(code), rates.rate(from: current, to: code)]) {
             code == current ? nil : try model.document.changeCurrencyEdit(to: code, exchangeRates: rates)
         } content: {
             Section {
@@ -804,6 +797,10 @@ private struct ChangeCurrencyTool: View {
                 Text("Converts every price and cost in the inventory from \(current) with the latest exchange rates.")
             }
         }
-        .task { try? await rates.updateIfNeeded() }
+        .task { try? await rates.refreshIfStale() }
     }
+}
+
+private extension LotField {
+    var mergeKind: BrickLink.MergeKind { BrickLink.MergePolicy.kind(of: self) ?? .choice }
 }

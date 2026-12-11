@@ -19,9 +19,6 @@ enum AppSettings {
     static let uploadInBatches = "upload.inBatches"
     /// `LotViewMode`: how an inventory shows its lots (Table, Rows or Cards).
     static let lotViewMode = "lots.viewMode"
-    /// Joins remarks and comments when lots are consolidated, and splits a lot's remarks into its locations
-    /// for picking; `BrickLink.Lot.defaultTagSeparator` (", ") until changed.
-    static let tagSeparator = "lots.tagSeparator"
     /// Create Listing (`MarketplaceListing`): its own Adjust By (%) and Minimum Price on top of the pricing strategy,
     /// how lots group into listings, and `DiscountTiers` (JSON).
     static let listingAdjustment = "listing.adjustment"

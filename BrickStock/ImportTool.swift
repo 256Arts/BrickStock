@@ -29,14 +29,14 @@ struct ImportTool: View {
     @State private var firstRowIsHeader = true
     @State private var decimalComma = false
     @State private var itemType = Character("P")
-    @State private var mapping: [BrickLink.CSVImport.Field] = []
+    @State private var mapping: [BrickLink.CSV.Column] = []
     @State private var choosesFile = false
     @State private var isImporting = false
 
     /// A preview of the first records, re-split when the separator changes.
     @State private var previewRows: [[String]] = []
     private var columnCount: Int { previewRows.map(\.count).max() ?? 0 }
-    private var hasItemColumn: Bool { mapping.contains { $0 == .itemID || $0 == .pcc } }
+    private var hasItemColumn: Bool { mapping.contains { $0 == .field(.itemID) || $0 == .elementID } }
 
     var body: some View {
         NavigationStack {
@@ -64,14 +64,14 @@ struct ImportTool: View {
                         }
                     }
                     Section {
-                        if !mapping.contains(.itemType), let types = workspace.catalog.catalog?.itemTypes {
+                        if !mapping.contains(.field(.itemType)), let types = workspace.catalog.catalog?.itemTypes {
                             Picker("Item Type", selection: $itemType) {
                                 ForEach(types) { Text($0.name).tag($0.id) }
                             }
                         }
                         ForEach(0 ..< columnCount, id: \.self) { column in
                             Picker(selection: fieldBinding(column)) {
-                                ForEach(BrickLink.CSVImport.Field.allCases, id: \.self) { Text($0.title) }
+                                ForEach(BrickLink.CSV.Column.choices, id: \.self) { Text($0.title) }
                             } label: {
                                 Text(columnTitle(column))
                                 Text(sample(column)).lineLimit(1)
@@ -127,7 +127,7 @@ struct ImportTool: View {
         }
     }
 
-    private func fieldBinding(_ column: Int) -> Binding<BrickLink.CSVImport.Field> {
+    private func fieldBinding(_ column: Int) -> Binding<BrickLink.CSV.Column> {
         Binding { column < mapping.count ? mapping[column] : .ignore } set: { if column < mapping.count { mapping[column] = $0 } }
     }
 
@@ -153,9 +153,9 @@ struct ImportTool: View {
     }
 
     private func remap() {
-        previewRows = BrickLink.CSVImport.tokenize(text, delimiter: delimiter, maxRecords: 200).rows
+        previewRows = BrickLink.CSV.records(in: text, delimiter: delimiter, limit: 200).rows
         let header = firstRowIsHeader ? previewRows.first ?? [] : []
-        var guessed = BrickLink.CSVImport.guessMapping(header: header)
+        var guessed = BrickLink.CSV.columns(forHeader: header)
         guessed += Array(repeating: .ignore, count: max(0, columnCount - guessed.count))
         mapping = guessed
     }
@@ -179,10 +179,10 @@ struct ImportTool: View {
         Task {
             defer { isImporting = false }
             let catalog = await workspace.loadedCatalog()
-            var options = BrickLink.CSVImport.Options(firstRowIsHeader: firstRowIsHeader, defaultItemType: itemType)
+            var options = BrickLink.CSV.Options(defaultItemType: itemType)
             if decimalComma { options.locale = Locale(identifier: "de_DE") }
-            let rows = BrickLink.CSVImport.tokenize(text, delimiter: delimiter).rows
-            let (lots, report) = BrickLink.CSVImport.lots(from: rows, mapping: mapping, options: options, catalog: catalog)
+            let rows = BrickLink.CSV.records(in: text, delimiter: delimiter).rows.dropFirst(firstRowIsHeader ? 1 : 0)
+            let (lots, report) = BrickLink.CSV.lots(from: rows, columns: mapping, options: options, catalog: catalog)
             guard !lots.isEmpty else {
                 self.report(String(localized: "No rows could be imported. Check which columns hold item ids."))
                 dismiss()
@@ -190,7 +190,7 @@ struct ImportTool: View {
             }
             switch request.destination {
             case let .inventory(model):
-                if let result = model.apply(.add(lots)) { model.selection = Set(result.insertedLots) }
+                if let result = model.apply(.add(lots: lots)) { model.selection = Set(result.insertedLots) }
             case let .newInventory(name):
                 do {
                     let inventory = BrickLink.Inventory(lots: lots, currencyCode: AppSettings.newInventoryCurrency
@@ -244,7 +244,7 @@ extension InventoryViewModel {
 
     private func add(_ imported: BrickLink.XMLImport) {
         guard !imported.lots.isEmpty else { return }
-        if let result = apply(.add(imported.lots)) { selection = Set(result.insertedLots) }
+        if let result = apply(.add(lots: imported.lots)) { selection = Set(result.insertedLots) }
         if imported.report.invalidLotCount > 0 {
             editError = String(localized: "^[\(imported.report.invalidLotCount) lot](inflect: true) couldn’t be matched to catalog items and were imported incomplete.")
         }

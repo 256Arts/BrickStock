@@ -277,7 +277,7 @@ struct AddLotPanel: View {
                     .help(form.suggestedPrice == nil ? Text(verbatim: "")
                           : Text("Suggested by your pricing strategy (\(strategy.summary)). Type a price to use another."))
                 PriceQuickPicks(guide: priceGuide.guide, condition: form.condition, price: form.price,
-                                rate: workspace.exchangeRates.rate(for: model.document.inventory.currencyCode),
+                                rate: workspace.exchangeRates.rate(from: "USD", to: model.document.inventory.currencyCode),
                                 digits: model.priceFractionDigits, setPrice: setPrice)
                 field(LotField.cost.title, text: $form.cost, valid: AddLotForm.number(form.cost) != nil)
                 field(LotField.bulk.title, text: $form.bulk, valid: (Int(form.bulk) ?? 0) >= 1)
@@ -366,7 +366,7 @@ struct AddLotPanel: View {
     private var suggestedPrice: Double? {
         let code = model.document.inventory.currencyCode
         guard let guide = priceGuide.guide, guide.key == guideKey?.applyingVAT(vat),
-              let rate = workspace.exchangeRates.rate(for: code) else { return nil }
+              let rate = workspace.exchangeRates.rate(from: "USD", to: code) else { return nil }
         return strategy.price(from: guide, condition: form.condition, currencyRate: rate, currencyCode: code)
     }
 
@@ -442,7 +442,7 @@ struct AddLotPanel: View {
 
     private func add() {
         guard let lot = form.lot(for: item) else { return }
-        if model.apply(.add([lot], consolidatingWith: form.consolidates ? BrickLink.FieldMergeModes(.merge) : nil)) != nil {
+        if model.apply(.add(lots: [lot], consolidatingWith: form.consolidates ? BrickLink.MergePolicy(everyField: .fillEmpty) : nil)) != nil {
             withAnimation(reduceMotion ? nil : .default) {
                 confirmation = form.didAdd(lot)
             }

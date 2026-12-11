@@ -7,9 +7,7 @@ struct LotExportTests {
     private func inventory() -> BrickLink.Inventory {
         let lots = (1 ... 3).map { n -> BrickLink.Lot in
             var lot = BrickLink.Lot()
-            lot.incomplete = BrickLink.Incomplete()
-            lot.incomplete?.itemTypeID = "P"
-            lot.incomplete?.itemID = "300\(n)"
+            lot.reference = .unresolved(BrickLink.RawReference(itemTypeID: "P", itemID: "300\(n)"))
             lot.quantity = n
             lot.price = Double(n)
             return lot

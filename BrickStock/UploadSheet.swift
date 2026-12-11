@@ -19,7 +19,7 @@ struct UploadSheet: View {
             update = inventory.massUpdate(catalog: catalog)
             added = inventory.addedLotsUpload(catalog: catalog)
             let addedLots = inventory.addedLots
-            self.addedLots = addedLots.count { $0.incomplete == nil && $0.status != .exclude }
+            self.addedLots = addedLots.count { $0.reference.isResolved && $0.status != .exclude }
             skippedLots = addedLots.count - self.addedLots
         }
 

@@ -123,7 +123,7 @@ struct PartOutView: View {
     }
 
     private var options: BrickLink.PartOutOptions {
-        .init(quantity: quantity, condition: condition, extraParts: extraParts.status, inclusions: inclusions)
+        .init(quantity: quantity, condition: condition, extraStatus: extraParts.status, inclusions: inclusions)
     }
 
     private nonisolated static func parts(of sources: [Part], options: BrickLink.PartOutOptions) -> [BrickLink.Lot] {
@@ -240,12 +240,12 @@ struct PartOutView: View {
             guard var parts, !parts.isEmpty else { return }
             let rule = SaleRules.current
             for i in parts.indices { rule.apply(to: &parts[i]) }
-            if let result = model.apply(.add(parts, consolidatingWith: consolidates ? BrickLink.FieldMergeModes(.merge) : nil)) {
+            if let result = model.apply(.add(lots: parts, consolidatingWith: consolidates ? BrickLink.MergePolicy(everyField: .fillEmpty) : nil)) {
                 model.selection = Set(result.insertedLots)
                 didAdd(parts.count)
             }
         case let .lots(ids):
-            if let result = model.apply(.partOut(ids, options: options)) {
+            if let result = model.apply(.partOut(lots: ids, options: options)) {
                 model.selection = Set(result.insertedLots)
             }
         }

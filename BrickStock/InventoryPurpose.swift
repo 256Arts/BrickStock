@@ -135,7 +135,7 @@ struct PurposeActions: View {
     }
 
     private var uploadableLots: Int {
-        document.inventory.lots.count { $0.incomplete == nil && $0.status != .exclude }
+        document.inventory.lots.count { $0.reference.isResolved && $0.status != .exclude }
     }
 }
 

@@ -6,12 +6,12 @@ import Testing
 private func lot(_ type: Character, _ id: String, name: String, theme: String = "Star Wars", quantity: Int = 1, price: Double,
                  sale: Int = 0, comments: String = "", status: BrickLink.Status = .include) -> BrickLink.Lot {
     var lot = BrickLink.Lot()
-    var incomplete = BrickLink.Incomplete()
+    var incomplete = BrickLink.RawReference()
     incomplete.itemTypeID = type
     incomplete.itemID = id
     incomplete.itemName = name
     incomplete.categoryName = theme
-    lot.incomplete = incomplete
+    lot.reference = .unresolved(incomplete)
     lot.quantity = quantity
     lot.price = price
     lot.sale = sale

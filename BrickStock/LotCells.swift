@@ -106,11 +106,11 @@ struct NumberCell: View {
         }
     }
 
-    private var entry: Binding<BrickLink.NumberEntry?> {
+    private var entry: Binding<BrickLink.NumericOperation?> {
         Binding {
-            isUnset ? nil : .value(field.number(row) ?? 0)
+            isUnset ? nil : .set(to: field.number(row) ?? 0)
         } set: { [model, row, field, applyToSelection] entry in
-            model.enter(entry ?? .value(field == .bulk ? 1 : 0), field: field,
+            model.enter(entry ?? .set(to: field == .bulk ? 1 : 0), field: field,
                         for: model.targets(for: row.id, applyToSelection: applyToSelection))
         }
     }
@@ -124,7 +124,7 @@ struct NumberCell: View {
     }
 }
 
-/// Formats numbers like `base`; parses values and relative changes (`BrickLink.NumberEntry`).
+/// Formats numbers like `base`; parses values and relative changes (`BrickLink.NumericOperation`).
 struct NumberEntryFormat: ParseableFormatStyle {
     var base: FloatingPointFormatStyle<Double>
 
@@ -132,16 +132,16 @@ struct NumberEntryFormat: ParseableFormatStyle {
 
     struct Strategy: ParseStrategy {
         var locale: Locale
-        func parse(_ value: String) throws -> BrickLink.NumberEntry {
-            guard let entry = BrickLink.NumberEntry(value, locale: locale) else { throw CocoaError(.formatting) }
+        func parse(_ value: String) throws -> BrickLink.NumericOperation {
+            guard let entry = BrickLink.NumericOperation(entry: value, locale: locale) else { throw CocoaError(.formatting) }
             return entry
         }
     }
 
     var parseStrategy: Strategy { Strategy(locale: base.locale) }
 
-    func format(_ entry: BrickLink.NumberEntry) -> String {
-        if case let .value(value) = entry { value.formatted(base) } else { "" }
+    func format(_ entry: BrickLink.NumericOperation) -> String {
+        if case let .set(value) = entry { value.formatted(base) } else { "" }
     }
 }
 

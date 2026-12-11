@@ -49,29 +49,29 @@ private struct SelectionSummary: View {
                 LabeledContent("Lots") { Text(statistics.lots, format: .number) }
                 LabeledContent("Items") { Text(statistics.items, format: .number) }
                 LabeledContent("Value") { Text.price(statistics.value, code: code, maxDigits: model.priceFractionDigits) }
-                if statistics.minValue != statistics.value {
-                    LabeledContent("Minimum Value") { Text.price(statistics.minValue, code: code, maxDigits: model.priceFractionDigits) }
+                if statistics.lowestValue != statistics.value {
+                    LabeledContent("Minimum Value") { Text.price(statistics.lowestValue, code: code, maxDigits: model.priceFractionDigits) }
                 }
                 LabeledContent("Cost") { Text.price(statistics.cost, code: code, maxDigits: model.priceFractionDigits) }
                 if statistics.weight > 0 {
                     LabeledContent("Weight") {
                         let weight = Measurement(value: statistics.weight, unit: UnitMass.grams)
                             .formatted(.measurement(width: .abbreviated, usage: .general))
-                        Text(statistics.isWeightMissing ? "≥ \(weight)" : weight)
+                        Text(statistics.lotsWithoutWeight > 0 ? "≥ \(weight)" : weight)
                     }
                 }
             }
             .monospacedDigit()
-            if statistics.errors > 0 || statistics.differences > 0 || statistics.incomplete > 0 {
+            if statistics.lotsNeedingAttention > 0 || statistics.changedLots > 0 || statistics.incompleteLots > 0 {
                 Section {
-                    if statistics.errors > 0 {
-                        LabeledContent("Errors") { Text(statistics.errors, format: .number) }
+                    if statistics.lotsNeedingAttention > 0 {
+                        LabeledContent("Needs Attention") { Text(statistics.lotsNeedingAttention, format: .number) }
                     }
-                    if statistics.differences > 0 {
-                        LabeledContent("Differences") { Text(statistics.differences, format: .number) }
+                    if statistics.changedLots > 0 {
+                        LabeledContent("Changed Lots") { Text(statistics.changedLots, format: .number) }
                     }
-                    if statistics.incomplete > 0 {
-                        LabeledContent("Incomplete Lots") { Text(statistics.incomplete, format: .number) }
+                    if statistics.incompleteLots > 0 {
+                        LabeledContent("Incomplete Lots") { Text(statistics.incompleteLots, format: .number) }
                     }
                 }
                 .monospacedDigit()
@@ -127,7 +127,7 @@ private struct SelectionFields: View {
     private func number(_ field: LotField) -> some View {
         let shared = model.sharedValue({ field.number(.init(lot: $0, index: 0, base: nil)) ?? 0 }, of: ids)
         return LabeledContent(field == .sale ? "\(field.title) (%)" : field.title) {
-            TextField(field.title, value: Binding<BrickLink.NumberEntry?> { shared.map { .value($0) } } set: { entry in
+            TextField(field.title, value: Binding<BrickLink.NumericOperation?> { shared.map { .set(to: $0) } } set: { entry in
                 if let entry { model.enter(entry, field: field, for: ids) }
             }, format: NumberEntryFormat(field.numberFormat(priceDigits: model.priceFractionDigits)), prompt: shared == nil ? Text("Multiple") : nil)
             .labelsHidden()
@@ -353,7 +353,7 @@ private struct PriceHistorySection: View {
 
     var body: some View {
         // Histories are in USD; without a rate for the inventory's currency, show USD.
-        let rate = workspace.exchangeRates.rate(for: currencyCode)
+        let rate = workspace.exchangeRates.rate(from: "USD", to: currencyCode)
         let code = rate == nil ? "USD" : currencyCode
         Section {
             Picker("Condition", selection: $condition) {
@@ -435,7 +435,7 @@ final class PriceGuideLoader {
         isLoading = true
         defer { isLoading = false }
         do {
-            let fresh = try await cache.priceGuide(for: key, forceUpdate: force, highPriority: true)
+            let fresh = try await cache.priceGuide(for: key, forceUpdate: force, urgent: true)
             guard !Task.isCancelled else { return }
             guide = fresh
         } catch is CancellationError {
@@ -477,7 +477,7 @@ struct PriceGuideSection: View {
     var body: some View {
         // Guides are in USD; without a rate for the inventory's currency, show (but don't apply) USD.
         let code = currencyCode
-        let rate = workspace.exchangeRates.rate(for: code)
+        let rate = workspace.exchangeRates.rate(from: "USD", to: code)
         let shownCode = rate == nil ? "USD" : code
         let source = source
         Section {

@@ -6,7 +6,6 @@ import SwiftUI
 /// in the search field (clear it there or choose Any).
 struct LotFilterBar: View {
     @Bindable var model: InventoryViewModel
-    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
     @State private var values: [LotField: [Option]] = [:]
 
     nonisolated static let fields: [LotField] = [.itemType, .category, .condition, .color, .remarks]
@@ -30,8 +29,8 @@ struct LotFilterBar: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 6)
-        .task(id: [model.document.revision.description, separator]) {
-            values = await Self.values(in: model.document.inventory, separator: separator)
+        .task(id: model.document.revision.description) {
+            values = await Self.values(in: model.document.inventory)
         }
         .accessibilityIdentifier("LotFilterBar")
     }
@@ -75,11 +74,11 @@ struct LotFilterBar: View {
             }
         }
         return Binding {
-            model.tokens.first { $0.filter.field == field && $0.filter.comparison == .is }?.filter.expression
+            model.tokens.first { $0.filter.field == field && $0.filter.relation == .equals }?.filter.value
         } set: { value in
-            model.tokens.removeAll { $0.filter.field == field && $0.filter.comparison == .is }
+            model.tokens.removeAll { $0.filter.field == field && $0.filter.relation == .equals }
             if let value {
-                model.tokens.append(FilterToken(filter: BrickLink.Filter(field: field, comparison: .is, expression: value)))
+                model.tokens.append(FilterToken(filter: BrickLink.Filter(field: field, relation: .equals, value: value)))
             }
         }
     }
@@ -91,14 +90,14 @@ struct LotFilterBar: View {
     }
 
     @concurrent
-    private static func values(in inventory: BrickLink.Inventory, separator: String) async -> [LotField: [Option]] {
+    private static func values(in inventory: BrickLink.Inventory) async -> [LotField: [Option]] {
         let rows = inventory.rows(matching: [])
         var result: [LotField: [Option]] = [:]
         for field in fields {
             var counts: [String: Int] = [:]
             for row in rows {
                 if field == .remarks {
-                    let locations = row.lot.locations(separator: separator)
+                    let locations = row.lot.locations
                     // "" is No Location: lots with empty remarks.
                     for location in locations.isEmpty ? [""] : locations { counts[location, default: 0] += 1 }
                 } else {

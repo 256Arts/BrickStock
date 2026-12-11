@@ -8,24 +8,21 @@ typealias LotField = BrickLink.LotField
 struct FilterToken: Identifiable, Hashable, Sendable {
     let id = UUID()
     var filter: BrickLink.Filter
-    /// Joined to the previous token with "or" (shown in the token).
-    var followsOr = false
     /// A storage location (`Lot.locations`) the lot must be in, instead of a text `filter` (which is then unused).
     var location: String?
 
-    nonisolated init(filter: BrickLink.Filter, followsOr: Bool = false) {
+    nonisolated init(filter: BrickLink.Filter) {
         self.filter = filter
-        self.followsOr = followsOr
     }
 
     nonisolated init(location: String) {
-        filter = BrickLink.Filter(field: .remarks, expression: location)
+        filter = BrickLink.Filter(field: .remarks, value: location)
         self.location = location
     }
 
     var label: String {
         if let location { return location.isEmpty ? String(localized: "No Location") : String(localized: "Location is \(location)") }
-        return followsOr ? String(localized: "or \(filter.label)") : filter.label
+        return filter.label
     }
 
     /// A location as a title or menu item: "" is No Location.
@@ -36,9 +33,28 @@ struct FilterToken: Identifiable, Hashable, Sendable {
 
 extension BrickLink.Lot {
     /// Whether the lot is in `location` (one of its `locations`); "" matches lots without any (empty remarks).
-    nonisolated func isIn(location: String, separator: String) -> Bool {
-        let locations = locations(separator: separator)
+    nonisolated func isIn(location: String) -> Bool {
+        let locations = self.locations
         return location.isEmpty ? locations.isEmpty : locations.contains(location)
+    }
+
+    /// Renames a location in the remarks; renaming into one the lot already has merges the two. Returns whether the lot had it.
+    @discardableResult
+    nonisolated mutating func renameLocationMerging(_ location: String, to newName: String) -> Bool {
+        if !newName.isEmpty, locations.contains(location), locations.contains(where: { $0.caseInsensitiveCompare(newName) == .orderedSame }) {
+            remarks = Self.removeTag(location, from: remarks)
+            return true
+        }
+        return renameLocation(location, to: newName)
+    }
+
+    /// Moves the lot out of `source`, or out of every location when it's `nil`, into `destination` ("" = none).
+    @discardableResult
+    nonisolated mutating func moveLocationClearing(from source: String?, to destination: String) -> Bool {
+        let before = remarks
+        if source == nil { remarks = "" }
+        moveLocation(from: source, to: destination)
+        return remarks != before
     }
 }
 
@@ -191,7 +207,6 @@ final class InventoryViewModel {
     private func makeFilters() -> [BrickLink.Filter] {
         var filters = tokens.filter { $0.location == nil }.map(\.filter)
         let typed = BrickLink.Filter.parse(Self.typedLocations(in: searchText).rest)
-        if !filters.isEmpty, !typed.isEmpty { filters[filters.count - 1].combination = .and }
         filters += typed
         return filters
     }
@@ -241,9 +256,7 @@ final class InventoryViewModel {
         filters = makeFilters()
         let inventory = document.inventory
         let filters = filters, scope = Scope(scope: scope, purpose: document.purpose,
-                                             locations: (location.map { [$0] } ?? []) + locations,
-                                             separator: UserDefaults.standard.string(forKey: AppSettings.tagSeparator)
-                                                 ?? BrickLink.Lot.defaultTagSeparator),
+                                             locations: (location.map { [$0] } ?? []) + locations),
             subset = subset, order = sortOrder
         if filters.isEmpty {
             filterTask = nil
@@ -271,8 +284,7 @@ final class InventoryViewModel {
         var scope: BrickLink.LotScope
         var purpose: InventoryPurpose
         var locations: [String]
-        var separator: String
-    }
+        }
 
     /// The rows matching the search, counted per scope, then narrowed to the scope and subset.
     nonisolated private static func filter(_ inventory: BrickLink.Inventory, _ filters: [BrickLink.Filter],
@@ -280,7 +292,7 @@ final class InventoryViewModel {
         var rows = inventory.rows(matching: filters)
         if !scope.locations.isEmpty {
             rows.removeAll { row in
-                !scope.locations.allSatisfy { row.lot.isIn(location: $0, separator: scope.separator) }
+                !scope.locations.allSatisfy { row.lot.isIn(location: $0) }
             }
         }
         let counts = BrickLink.LotScope.Counts(rows, purpose: scope.purpose)
@@ -300,7 +312,7 @@ final class InventoryViewModel {
                                       suggestionQuery: String?)
         async -> (filtered: [LotRow], counts: BrickLink.LotScope.Counts, rows: [LotRow], suggestions: [FilterToken]) {
         let (filtered, counts) = filter(inventory, filters, scope: scope, subset: subset)
-        let suggestions = suggestionQuery.map { FilterSuggestions.suggestions(for: $0, in: filtered, separator: scope.separator) } ?? []
+        let suggestions = suggestionQuery.map { FilterSuggestions.suggestions(for: $0, in: filtered) } ?? []
         return (filtered, counts, order.isEmpty ? filtered : filtered.sorted(using: order), suggestions)
     }
 
@@ -423,13 +435,9 @@ final class InventoryViewModel {
         searchText = ""
     }
 
-    /// Adds filter tokens ("Filter by This Color", search suggestions), joined to the last token as it says.
+    /// Adds filter tokens ("Filter by This Color", search suggestions).
     func addFilters(_ filters: [BrickLink.Filter]) {
-        var previousCombination = tokens.last?.filter.combination ?? .and
-        tokens += filters.map { filter in
-            defer { previousCombination = filter.combination }
-            return FilterToken(filter: filter, followsOr: previousCombination == .or)
-        }
+        tokens += filters.map { FilterToken(filter: $0) }
     }
 
     /// The scope bar's segments: the inventory's scopes that have lots, plus the current one.
@@ -456,12 +464,12 @@ final class InventoryViewModel {
     }
 
     func setNumber(_ value: Double, field: LotField, for ids: Set<BrickLink.Lot.ID>) {
-        apply(.setNumber(field, value, lots: ids))
+        apply(.modify(field: field, operation: .set(to: value), lots: ids))
     }
 
     /// A value or relative change ("+10%", "×2") typed into a number field, applied to each lot.
-    func enter(_ entry: BrickLink.NumberEntry, field: LotField, for ids: Set<BrickLink.Lot.ID>) {
-        apply(.enter(entry, in: field, lots: ids))
+    func enter(_ operation: BrickLink.NumericOperation, field: LotField, for ids: Set<BrickLink.Lot.ID>) {
+        apply(.modify(field: field, operation: operation, lots: ids))
     }
 
     /// The value the lots share; `nil` when they differ ("Multiple").
@@ -476,14 +484,14 @@ final class InventoryViewModel {
     }
 
     func setText(_ value: String, field: LotField, for ids: Set<BrickLink.Lot.ID>) {
-        apply(.setText(field, value, lots: ids))
+        apply(.editText(field: field, operation: .set(to: value), lots: ids))
     }
 
     func set<Value: Equatable>(_ keyPath: WritableKeyPath<BrickLink.Lot, Value>, to value: Value, field: LotField,
                                for ids: Set<BrickLink.Lot.ID>) {
         // Lot property values and key paths are immutable values; the edit runs synchronously here.
         nonisolated(unsafe) let keyPath = keyPath, value = value
-        apply(.update(ids, actionName: String(localized: "Edit \(field.title)")) { lot, _ in lot[keyPath: keyPath] = value })
+        apply(document.updateEdit(ids, actionName: String(localized: "Edit \(field.title)")) { $0[keyPath: keyPath] = value })
     }
 
     /// What toolbar actions apply to: the selection, or every lot when nothing is selected.
@@ -494,16 +502,16 @@ final class InventoryViewModel {
     /// Mark Received / Mark as Complete: lots have everything they need.
     func markHaveComplete(_ ids: Set<BrickLink.Lot.ID>) {
         let name = document.purpose == .purchase ? String(localized: "Mark Received") : String(localized: "Mark as Complete")
-        apply(.update(ids, actionName: name) { lot, _ in lot.have = max(lot.have, lot.quantity) })
+        apply(document.updateEdit(ids, actionName: name) { $0.have = max($0.have, $0.quantity) })
     }
 
     func duplicate(_ ids: Set<BrickLink.Lot.ID>) {
-        if let result = apply(.duplicate(ids)) { selection = Set(result.insertedLots) }
+        if let result = apply(.duplicate(lots: ids)) { selection = Set(result.insertedLots) }
     }
 
     func delete(_ ids: Set<BrickLink.Lot.ID>) {
         guard !ids.isEmpty else { return }
-        apply(.remove(ids))
+        apply(.remove(lots: ids))
         selection.subtract(ids)
     }
 }

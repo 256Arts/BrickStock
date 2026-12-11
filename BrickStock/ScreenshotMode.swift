@@ -187,12 +187,9 @@ private struct DemoLot {
     init(_ itemID: String, type: Character = "P", color: UInt32, quantity: Int, price: Double,
          condition: BrickLink.Condition = .new, remarks: String = "", comments: String = "",
          tiers: [(Int, Double)] = [], sale: Int = 0, have: Int = 0, status: BrickLink.Status = .include) {
-        var incomplete = BrickLink.Incomplete()
-        incomplete.itemID = itemID
-        incomplete.itemTypeID = type
-        incomplete.colorID = color
+        let raw = BrickLink.RawReference(itemTypeID: type, itemID: itemID, colorID: color)
         var lot = BrickLink.Lot()
-        lot.incomplete = incomplete
+        lot.reference = .unresolved(raw)
         lot.quantity = quantity
         lot.price = price
         lot.condition = condition

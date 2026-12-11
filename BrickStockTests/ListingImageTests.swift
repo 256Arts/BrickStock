@@ -9,12 +9,12 @@ struct ListingImageTests {
     private func listing(_ type: Character, count: Int) -> MarketplaceListing {
         let lots = (0 ..< count).map { index -> BrickLink.Lot in
             var lot = BrickLink.Lot()
-            var incomplete = BrickLink.Incomplete()
+            var incomplete = BrickLink.RawReference()
             incomplete.itemTypeID = type
             incomplete.itemID = type == "S" ? "75192-1" : "sw\(index)"
             incomplete.itemName = type == "S" ? "Millennium Falcon" : "Figure \(index)"
             incomplete.categoryName = "Star Wars"
-            lot.incomplete = incomplete
+            lot.reference = .unresolved(incomplete)
             lot.quantity = index % 4 == 0 ? 2 : 1
             lot.price = Double(index * 3) + 2.4
             return lot

@@ -329,7 +329,7 @@ struct FilterSuggestions: View {
     }
 
     /// "Color is Blue", "Item ID is 3001", "Condition is Used"… for `word`, at most a handful.
-    nonisolated static func suggestions(for word: String, in rows: [LotRow], separator: String) -> [FilterToken] {
+    nonisolated static func suggestions(for word: String, in rows: [LotRow]) -> [FilterToken] {
         var colors: [String] = [], items: [String] = []
         for row in rows where colors.count < 3 || items.count < 3 {
             let color = row.lot.colorName, item = row.lot.itemID
@@ -341,17 +341,17 @@ struct FilterSuggestions: View {
                 items.append(item)
             }
         }
-        var filters = colors.map { BrickLink.Filter(field: .color, comparison: .is, expression: $0) }
-        filters += items.map { BrickLink.Filter(field: .itemID, comparison: .is, expression: $0) }
+        var filters = colors.map { BrickLink.Filter(field: .color, relation: .equals, value: $0) }
+        filters += items.map { BrickLink.Filter(field: .itemID, relation: .equals, value: $0) }
         for field in [LotField.condition, .status, .stockroom] {
             for entry in field.enumValues where entry.name.lowercased().hasPrefix(word.lowercased()) {
-                filters.append(BrickLink.Filter(field: field, comparison: .is, expression: entry.name))
+                filters.append(BrickLink.Filter(field: field, relation: .equals, value: entry.name))
             }
         }
         let result = filters.map { FilterToken(filter: $0) }
         var found: [String] = []
         for row in rows where found.count < 3 {
-            for location in row.lot.locations(separator: separator)
+            for location in row.lot.locations
             where found.count < 3 && !found.contains(location) && location.lowercased().hasPrefix(word.lowercased()) {
                 found.append(location)
             }
@@ -361,14 +361,13 @@ struct FilterSuggestions: View {
 
     /// The inventory's locations starting with `prefix`, in order, at most ten; then "" (No Location) if lots have none.
     private static func locations(in inventory: BrickLink.Inventory, matching prefix: String) -> [String] {
-        let separator = UserDefaults.standard.string(forKey: AppSettings.tagSeparator) ?? BrickLink.Lot.defaultTagSeparator
         let prefix = prefix.lowercased()
-        let all = Set(inventory.lots.flatMap { $0.locations(separator: separator) })
+        let all = Set(inventory.lots.flatMap { $0.locations })
         let found = all.filter { prefix.isEmpty || $0.lowercased().hasPrefix(prefix) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }.prefix(10).map { $0 }
         // No Location, for lots with empty remarks.
         let hasUnplaced = (prefix.isEmpty || FilterToken.locationName("").lowercased().hasPrefix(prefix))
-            && inventory.lots.contains { $0.locations(separator: separator).isEmpty }
+            && inventory.lots.contains { $0.locations.isEmpty }
         return found + (hasUnplaced ? [""] : [])
     }
 }

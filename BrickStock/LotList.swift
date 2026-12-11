@@ -163,24 +163,23 @@ private struct ListingMenuItem: View {
 private struct FilterMenuItems: View {
     let model: InventoryViewModel
     let row: LotRow
-    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.defaultTagSeparator
 
     var body: some View {
         Menu("Filter by", systemImage: "line.3.horizontal.decrease") {
             Button("This Item") {
-                model.addFilters([BrickLink.Filter(field: .itemID, comparison: .is, expression: row.lot.itemID)])
+                model.addFilters([BrickLink.Filter(field: .itemID, relation: .equals, value: row.lot.itemID)])
             }
             .disabled(row.lot.itemID.isEmpty)
             Divider()
             ForEach(LotFilterBar.fields.filter { $0 != .remarks }, id: \.self) { field in
                 let text = field.displayText(row)
                 Button("\(field.title): \(text)") {
-                    model.addFilters([BrickLink.Filter(field: field, comparison: .is, expression: text)])
+                    model.addFilters([BrickLink.Filter(field: field, relation: .equals, value: text)])
                 }
                 .disabled(text.isEmpty)
             }
             if model.location == nil {
-                let locations = row.lot.locations(separator: separator)
+                let locations = row.lot.locations
                 ForEach(locations.isEmpty ? [""] : locations, id: \.self) { location in
                     Button("\(String(localized: "Location")): \(FilterToken.locationName(location))") {
                         model.tokens.append(FilterToken(location: location))
