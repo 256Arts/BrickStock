@@ -329,7 +329,7 @@ struct FilterSuggestions: View {
     }
 
     /// "Color is Blue", "Item ID is 3001", "Condition is Used"… for `word`, at most a handful.
-    nonisolated static func suggestions(for word: String, in rows: [LotRow]) -> [FilterToken] {
+    nonisolated static func suggestions(for word: String, in rows: [LotRow], separator: String) -> [FilterToken] {
         var colors: [String] = [], items: [String] = []
         for row in rows where colors.count < 3 || items.count < 3 {
             let color = row.lot.colorName, item = row.lot.itemID
@@ -351,7 +351,7 @@ struct FilterSuggestions: View {
         let result = filters.map { FilterToken(filter: $0) }
         var found: [String] = []
         for row in rows where found.count < 3 {
-            for location in row.lot.locations
+            for location in row.lot.locations(separator: separator)
             where found.count < 3 && !found.contains(location) && location.lowercased().hasPrefix(word.lowercased()) {
                 found.append(location)
             }
@@ -361,13 +361,14 @@ struct FilterSuggestions: View {
 
     /// The inventory's locations starting with `prefix`, in order, at most ten; then "" (No Location) if lots have none.
     private static func locations(in inventory: BrickLink.Inventory, matching prefix: String) -> [String] {
+        let separator = UserDefaults.standard.string(forKey: AppSettings.tagSeparator) ?? BrickLink.Lot.tagSeparator
         let prefix = prefix.lowercased()
-        let all = Set(inventory.lots.flatMap { $0.locations })
+        let all = Set(inventory.lots.flatMap { $0.locations(separator: separator) })
         let found = all.filter { prefix.isEmpty || $0.lowercased().hasPrefix(prefix) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }.prefix(10).map { $0 }
         // No Location, for lots with empty remarks.
         let hasUnplaced = (prefix.isEmpty || FilterToken.locationName("").lowercased().hasPrefix(prefix))
-            && inventory.lots.contains { $0.locations.isEmpty }
+            && inventory.lots.contains { $0.locations(separator: separator).isEmpty }
         return found + (hasUnplaced ? [""] : [])
     }
 }

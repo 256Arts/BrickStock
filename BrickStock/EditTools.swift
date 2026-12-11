@@ -519,13 +519,15 @@ private struct ConsolidateTool: View {
     let request: EditToolRequest
     @State private var destination = ConsolidateDestinationChoice.first
     @State private var keepsEmptyLots = false
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.tagSeparator
     @State private var modes = ConsolidateOptions.defaultModes(keepsLocations: true)
     @AppStorage(AppSettings.pricingStrategy) private var strategy = BrickLink.PricingStrategy()
 
     var body: some View {
         ToolPanel(model: model, title: "Consolidate Lots", applyTitle: "Consolidate", request: request,
-                  options: [AnyHashable(destination), keepsEmptyLots, modes]) {
+                  options: [AnyHashable(destination), keepsEmptyLots, modes, separator]) {
             var modes = modes
+            modes.tagSeparator = separator
             modes.rounding = strategy.rounding
             modes.currencyCode = model.document.inventory.currencyCode
             return .consolidate(lots: model.ordered(request.lots), into: destination.value, policy: modes, keepEmptyLots: keepsEmptyLots)

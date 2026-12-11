@@ -8,7 +8,7 @@ typealias LotField = BrickLink.LotField
 struct FilterToken: Identifiable, Hashable, Sendable {
     let id = UUID()
     var filter: BrickLink.Filter
-    /// A storage location (`Lot.locations`) the lot must be in, instead of a text `filter` (which is then unused).
+    /// A storage location (`Lot.locations(separator:)`) the lot must be in, instead of a text `filter` (which is then unused).
     var location: String?
 
     nonisolated init(filter: BrickLink.Filter) {
@@ -33,28 +33,9 @@ struct FilterToken: Identifiable, Hashable, Sendable {
 
 extension BrickLink.Lot {
     /// Whether the lot is in `location` (one of its `locations`); "" matches lots without any (empty remarks).
-    nonisolated func isIn(location: String) -> Bool {
-        let locations = self.locations
+    nonisolated func isIn(location: String, separator: String) -> Bool {
+        let locations = locations(separator: separator)
         return location.isEmpty ? locations.isEmpty : locations.contains(location)
-    }
-
-    /// Renames a location in the remarks; renaming into one the lot already has merges the two. Returns whether the lot had it.
-    @discardableResult
-    nonisolated mutating func renameLocationMerging(_ location: String, to newName: String) -> Bool {
-        if !newName.isEmpty, locations.contains(location), locations.contains(where: { $0.caseInsensitiveCompare(newName) == .orderedSame }) {
-            remarks = Self.removeTag(location, from: remarks)
-            return true
-        }
-        return renameLocation(location, to: newName)
-    }
-
-    /// Moves the lot out of `source`, or out of every location when it's `nil`, into `destination` ("" = none).
-    @discardableResult
-    nonisolated mutating func moveLocationClearing(from source: String?, to destination: String) -> Bool {
-        let before = remarks
-        if source == nil { remarks = "" }
-        moveLocation(from: source, to: destination)
-        return remarks != before
     }
 }
 
@@ -256,7 +237,9 @@ final class InventoryViewModel {
         filters = makeFilters()
         let inventory = document.inventory
         let filters = filters, scope = Scope(scope: scope, purpose: document.purpose,
-                                             locations: (location.map { [$0] } ?? []) + locations),
+                                             locations: (location.map { [$0] } ?? []) + locations,
+                                             separator: UserDefaults.standard.string(forKey: AppSettings.tagSeparator)
+                                                 ?? BrickLink.Lot.tagSeparator),
             subset = subset, order = sortOrder
         if filters.isEmpty {
             filterTask = nil
@@ -284,6 +267,7 @@ final class InventoryViewModel {
         var scope: BrickLink.LotScope
         var purpose: InventoryPurpose
         var locations: [String]
+        var separator: String
         }
 
     /// The rows matching the search, counted per scope, then narrowed to the scope and subset.
@@ -292,7 +276,7 @@ final class InventoryViewModel {
         var rows = inventory.rows(matching: filters)
         if !scope.locations.isEmpty {
             rows.removeAll { row in
-                !scope.locations.allSatisfy { row.lot.isIn(location: $0) }
+                !scope.locations.allSatisfy { row.lot.isIn(location: $0, separator: scope.separator) }
             }
         }
         let counts = BrickLink.LotScope.Counts(rows, purpose: scope.purpose)
@@ -312,7 +296,7 @@ final class InventoryViewModel {
                                       suggestionQuery: String?)
         async -> (filtered: [LotRow], counts: BrickLink.LotScope.Counts, rows: [LotRow], suggestions: [FilterToken]) {
         let (filtered, counts) = filter(inventory, filters, scope: scope, subset: subset)
-        let suggestions = suggestionQuery.map { FilterSuggestions.suggestions(for: $0, in: filtered) } ?? []
+        let suggestions = suggestionQuery.map { FilterSuggestions.suggestions(for: $0, in: filtered, separator: scope.separator) } ?? []
         return (filtered, counts, order.isEmpty ? filtered : filtered.sorted(using: order), suggestions)
     }
 

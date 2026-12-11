@@ -17,7 +17,7 @@ struct ConsolidationPlanTests {
     @Test func freeMergesNeedSameLocationsAndComments() {
         let lots = [lot("A, B", 1), lot("B, A", 2), lot("A", 3), lot("A, B", 4, comments: "x"), lot("A, B", 5)]
         let ids = lots.map(\.id)
-        let free = ConsolidationPlan.freeMerges(groups: [ids], lots: lots)
+        let free = ConsolidationPlan.freeMerges(groups: [ids], lots: lots, separator: ", ")
         #expect(free == [[ids[0], ids[1], ids[4]]])
     }
 
@@ -26,7 +26,7 @@ struct ConsolidationPlanTests {
         // it's the bigger one.
         let lots = [lot("U", 50, .new), lot("U", 1), lot("U", 1), lot("N", 2, .new), lot("N", 1, .new)]
         let ids = lots.map(\.id)
-        let moves = ConsolidationPlan.moves(groups: [[ids[0], ids[3]]], lots: lots)
+        let moves = ConsolidationPlan.moves(groups: [[ids[0], ids[3]]], lots: lots, separator: ", ")
         #expect(moves.map(\.source) == [ids[0]])
         #expect(moves.map(\.destinationLocation) == ["N"])
     }
@@ -35,7 +35,7 @@ struct ConsolidationPlanTests {
         // Same condition everywhere: the lot in the fuller drawer B moves, though it has more parts.
         let lots = [lot("A", 1), lot("B", 9), lot("B", 1), lot("B", 1)]
         let ids = lots.map(\.id)
-        let moves = ConsolidationPlan.moves(groups: [[ids[0], ids[1]]], lots: lots)
+        let moves = ConsolidationPlan.moves(groups: [[ids[0], ids[1]]], lots: lots, separator: ", ")
         #expect(moves.map(\.source) == [ids[1]])
         #expect(moves.map(\.destinationLocation) == ["A"])
     }

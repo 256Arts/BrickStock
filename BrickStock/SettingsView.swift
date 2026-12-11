@@ -42,7 +42,35 @@ private struct GeneralSettings: View {
 
     @ViewBuilder static var sections: some View {
         DefaultsSection()
+        LotsSection()
         NotificationsSection()
+    }
+}
+
+/// How several remarks or comments share one field: consolidating joins them, picking splits a lot's remarks
+/// into the locations it's stored in.
+private struct LotsSection: View {
+    private static let presets: [(separator: String, title: LocalizedStringKey)] = [
+        (", ", "Comma"), ("; ", "Semicolon"), (" / ", "Slash"), (" | ", "Vertical Bar"), (" ", "Space"),
+    ]
+
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.tagSeparator
+
+    var body: some View {
+        Section {
+            Picker("Separator", selection: $separator) {
+                ForEach(Self.presets, id: \.separator) { preset in
+                    Text("\(Text(preset.title)) (A01\(preset.separator)B02)").tag(preset.separator)
+                }
+                if !Self.presets.contains(where: { $0.separator == separator }) {
+                    Text(verbatim: "A01\(separator)B02").tag(separator)
+                }
+            }
+        } header: {
+            Text("Remarks and Comments")
+        } footer: {
+            Text("Consolidating lots combines their remarks and comments with this separator. When picking, a lot whose remarks list several locations is picked from one already on the way. Location names can’t contain it.")
+        }
     }
 }
 

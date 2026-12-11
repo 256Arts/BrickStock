@@ -81,7 +81,7 @@ personal paths in commits.
   oldest first; refreshes reach back to the oldest queued order); All Orders = a list (Sort and Filter menu). The selected order shows `OrderView`
   (one page: summary + lots + payment/totals; next step = primary toolbar action; Open as Inventory pushes the lot table).
   The page only shows picked state; its Pick button pushes the order's lots in pick mode (by location; remarks split by
-  commas (`Lot.locations`) are a lot's locations, `PickList.plan` picks it at a stop already on the route, card says "Also in"); `workspace.pickProgress` (iCloud KVS, per order ID) — all picked = "Picked" (local).
+  `AppSettings.tagSeparator` (Settings; also Consolidate's Combine joiner; default ", ") are a lot's locations (`Lot.locations(separator:)`; `moveLocation` replaces the source in place, `renameLocation` merges duplicates), `PickList.plan` picks it at a stop already on the route, card says "Also in"); `workspace.pickProgress` (iCloud KVS, per order ID) — all picked = "Picked" (local).
   BrickLink has no order-status API for the token (upstream can't either): Packed/Shipped = Open on BrickLink.
   `OrderAlerts` (opt-in, Settings > General): 15-min check while running + `BGAppRefreshTask` on iOS → notification for
   new received orders; icon badge = orders to pick, ship or invoice (same as the sidebar badge).

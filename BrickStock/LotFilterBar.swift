@@ -6,6 +6,7 @@ import SwiftUI
 /// in the search field (clear it there or choose Any).
 struct LotFilterBar: View {
     @Bindable var model: InventoryViewModel
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.tagSeparator
     @State private var values: [LotField: [Option]] = [:]
 
     nonisolated static let fields: [LotField] = [.itemType, .category, .condition, .color, .remarks]
@@ -29,8 +30,8 @@ struct LotFilterBar: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 6)
-        .task(id: model.document.revision.description) {
-            values = await Self.values(in: model.document.inventory)
+        .task(id: [model.document.revision.description, separator]) {
+            values = await Self.values(in: model.document.inventory, separator: separator)
         }
         .accessibilityIdentifier("LotFilterBar")
     }
@@ -90,14 +91,14 @@ struct LotFilterBar: View {
     }
 
     @concurrent
-    private static func values(in inventory: BrickLink.Inventory) async -> [LotField: [Option]] {
+    private static func values(in inventory: BrickLink.Inventory, separator: String) async -> [LotField: [Option]] {
         let rows = inventory.rows(matching: [])
         var result: [LotField: [Option]] = [:]
         for field in fields {
             var counts: [String: Int] = [:]
             for row in rows {
                 if field == .remarks {
-                    let locations = row.lot.locations
+                    let locations = row.lot.locations(separator: separator)
                     // "" is No Location: lots with empty remarks.
                     for location in locations.isEmpty ? [""] : locations { counts[location, default: 0] += 1 }
                 } else {

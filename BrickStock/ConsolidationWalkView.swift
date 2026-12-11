@@ -29,11 +29,11 @@ struct ConsolidationRoute: Identifiable, Hashable {
 enum ConsolidationPlan {
     /// Lots that merge with no physical work: same comments and same locations (the merge only adds quantities).
     /// Done first, since the lots left over decide which moves are needed.
-    static func freeMerges(groups: [[BrickLink.Lot.ID]], lots: [BrickLink.Lot]) -> [[BrickLink.Lot.ID]] {
+    static func freeMerges(groups: [[BrickLink.Lot.ID]], lots: [BrickLink.Lot], separator: String) -> [[BrickLink.Lot.ID]] {
         let byID = Dictionary(lots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         func key(_ lot: BrickLink.Lot) -> String {
-            let remarks = BrickLink.Lot.tags(in: lot.remarks).sorted()
-            let comments = BrickLink.Lot.tags(in: lot.comments).sorted()
+            let remarks = BrickLink.Lot.tags(in: lot.remarks, separator: separator).sorted()
+            let comments = BrickLink.Lot.tags(in: lot.comments, separator: separator).sorted()
             return (remarks + ["\u{1F}"] + comments).joined(separator: "\u{1E}")
         }
         var result: [[BrickLink.Lot.ID]] = []
@@ -55,10 +55,10 @@ enum ConsolidationPlan {
     /// per group moves into it. Moving out of a drawer that's mostly the other condition comes first, then out of the
     /// fullest drawers (so lot counts even out), then the smallest quantities. The lot kept is the one that would
     /// have been moved last.
-    static func moves(groups: [[BrickLink.Lot.ID]], lots: [BrickLink.Lot]) -> [ConsolidationMove] {
+    static func moves(groups: [[BrickLink.Lot.ID]], lots: [BrickLink.Lot], separator: String) -> [ConsolidationMove] {
         let byID = Dictionary(lots.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         func lot(_ id: BrickLink.Lot.ID) -> BrickLink.Lot { lots[byID[id]!] }
-        func locations(_ id: BrickLink.Lot.ID) -> [String] { lot(id).locations }
+        func locations(_ id: BrickLink.Lot.ID) -> [String] { lot(id).locations(separator: separator) }
         func place(_ id: BrickLink.Lot.ID) -> String { locations(id).joined(separator: ", ") }
         /// Where a lot counts toward a drawer's lot count ("" = no location).
         func drawers(_ id: BrickLink.Lot.ID) -> [String] { let l = locations(id); return l.isEmpty ? [""] : l }
@@ -168,6 +168,7 @@ struct ConsolidationWalkView: View {
     let model: InventoryViewModel
     let request: EditToolRequest
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.tagSeparator
     @AppStorage(AppSettings.pricingStrategy) private var strategy = BrickLink.PricingStrategy()
     @AppStorage("consolidationWalkHidesDone") private var hidesDone = false
     @State private var keepsEmptyLots = false
@@ -271,16 +272,17 @@ struct ConsolidationWalkView: View {
         let inventory = model.document.inventory
         let groups = inventory.consolidationGroups(model.ordered(request.lots))
         lots = Dictionary(inventory.lots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        moves = ConsolidationPlan.moves(groups: groups, lots: inventory.lots)
+        moves = ConsolidationPlan.moves(groups: groups, lots: inventory.lots, separator: separator)
     }
 
     /// Merges the lots that are already together (`ConsolidationPlan.freeMerges`) as one undo step.
     private func mergeFree() {
         let inventory = model.document.inventory
         let groups = ConsolidationPlan.freeMerges(groups: inventory.consolidationGroups(model.ordered(request.lots)),
-                                                  lots: inventory.lots)
+                                                  lots: inventory.lots, separator: separator)
         guard !groups.isEmpty else { return }
         var modes = ConsolidateOptions.defaultModes(keepsLocations: true)
+        modes.tagSeparator = separator
         modes.rounding = strategy.rounding
         modes.currencyCode = model.document.inventory.currencyCode
         model.document.modify(String(localized: "Consolidate Lots")) { inventory in
@@ -301,6 +303,7 @@ struct ConsolidationWalkView: View {
         let finished = moves.filter { done.contains($0.id) }
         guard !finished.isEmpty else { return }
         var modes = modes
+        modes.tagSeparator = separator
         modes.rounding = strategy.rounding
         modes.currencyCode = model.document.inventory.currencyCode
         let keepsEmptyLots = keepsEmptyLots

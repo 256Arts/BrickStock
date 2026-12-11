@@ -163,6 +163,7 @@ private struct ListingMenuItem: View {
 private struct FilterMenuItems: View {
     let model: InventoryViewModel
     let row: LotRow
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.tagSeparator
 
     var body: some View {
         Menu("Filter by", systemImage: "line.3.horizontal.decrease") {
@@ -179,7 +180,7 @@ private struct FilterMenuItems: View {
                 .disabled(text.isEmpty)
             }
             if model.location == nil {
-                let locations = row.lot.locations
+                let locations = row.lot.locations(separator: separator)
                 ForEach(locations.isEmpty ? [""] : locations, id: \.self) { location in
                     Button("\(String(localized: "Location")): \(FilterToken.locationName(location))") {
                         model.tokens.append(FilterToken(location: location))

@@ -2,7 +2,7 @@ import BrickStoreKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A storage location in the store inventory: the lots whose remarks name it (`Lot.locations`). A lot in several
+/// A storage location in the store inventory: the lots whose remarks name it (`Lot.locations(separator:)`). A lot in several
 /// locations counts in each. "" is No Location: lots with empty remarks.
 nonisolated struct StoreLocation: Identifiable, Sendable {
     let name: String
@@ -34,10 +34,10 @@ nonisolated struct StoreLocation: Identifiable, Sendable {
         return Swift.min(maxPreviewCount, Swift.max(1, Int(count.rounded())))
     }
 
-    static func all(in lots: [BrickLink.Lot]) -> [StoreLocation] {
+    static func all(in lots: [BrickLink.Lot], separator: String) -> [StoreLocation] {
         var byName: [String: StoreLocation] = [:]
         for lot in lots {
-            let locations = lot.locations
+            let locations = lot.locations(separator: separator)
             let key = lot.item.flatMap { BrickLink.Picture.Key(item: $0, color: lot.color) }
             for name in locations.isEmpty ? [""] : locations {
                 byName[name, default: StoreLocation(name: name)].lotCount += 1
@@ -103,6 +103,7 @@ struct LocationsView: View {
     @Bindable var window: WindowModel
     @Environment(Workspace.self) private var workspace
     @AppStorage("locations.sort") private var sort = LocationSort.name
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.tagSeparator
     @State private var locations: [StoreLocation]?
     /// The location whose name is being edited in its row.
     @State private var renaming: String?
@@ -163,29 +164,30 @@ struct LocationsView: View {
             }
         }
         // Edits move lots between locations: recount on every change.
-        .task(id: [document.revision.description, "\(document.state == .ready)"]) {
+        .task(id: [document.revision.description, separator, "\(document.state == .ready)"]) {
             guard document.state == .ready else { return }
-            locations = await Self.locations(in: document.inventory.lots)
+            locations = await Self.locations(in: document.inventory.lots, separator: separator)
         }
     }
 
     @concurrent
-    private static func locations(in lots: [BrickLink.Lot]) async -> [StoreLocation] {
-        StoreLocation.all(in: lots)
+    private static func locations(in lots: [BrickLink.Lot], separator: String) async -> [StoreLocation] {
+        StoreLocation.all(in: lots, separator: separator)
     }
 
     /// Renames the location in every lot's remarks (one undo step); an existing name merges the two.
     private func rename(_ location: String, to newName: String, in document: InventoryDocument) {
         let newName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !newName.isEmpty, newName != location else { return }
-        guard !newName.contains(",") else {
-            window.error = .init(title: "Can’t Rename Location", message: String(localized: "A location name can’t contain a comma, which separates locations in remarks."))
+        let separator = separator, trimmedSeparator = separator.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedSeparator.isEmpty ? !newName.contains(where: \.isWhitespace) : !newName.contains(trimmedSeparator) else {
+            window.error = .init(title: "Can’t Rename Location", message: String(localized: "A location name can’t contain “\(trimmedSeparator.isEmpty ? " " : trimmedSeparator)”, which separates locations in remarks."))
             return
         }
-        let ids = Set(document.inventory.lots.filter { $0.isIn(location: location) }.map(\.id))
+        let ids = Set(document.inventory.lots.filter { $0.isIn(location: location, separator: separator) }.map(\.id))
         do {
             _ = try document.apply(document.updateEdit(ids, actionName: String(localized: "Rename Location")) { lot in
-                lot.renameLocationMerging(location, to: newName)
+                lot.renameLocation(location, to: newName, separator: separator)
             })
             if window.selectedLocation == location { window.selectedLocation = newName }
         } catch {
@@ -199,9 +201,10 @@ struct LocationsView: View {
         let sources = Dictionary(references.flatMap { reference in reference.lots.map { ($0, reference.from) } }) { first, _ in first }
         let ids = Set(document.inventory.lots.lazy.map(\.id).filter { sources[$0] != nil })
         guard document.state == .ready, !ids.isEmpty else { return false }
+        let separator = separator
         do {
             _ = try document.apply(document.updateEdit(ids, actionName: String(localized: "Move to Location")) { lot in
-                lot.moveLocationClearing(from: sources[lot.id] ?? nil, to: destination)
+                lot.moveLocation(from: sources[lot.id] ?? nil, to: destination, separator: separator)
             })
             return true
         } catch {

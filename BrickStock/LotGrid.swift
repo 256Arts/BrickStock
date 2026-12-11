@@ -238,6 +238,7 @@ struct LotGrid: View {
     let layout: LotCard.Layout
     let isCompact: Bool
     @Environment(Workspace.self) private var workspace
+    @AppStorage(AppSettings.tagSeparator) private var separator = BrickLink.Lot.tagSeparator
 
     private var columns: [GridItem] {
         // Pick mode's cards fit the count, stepper, quantity and check side by side.
@@ -249,7 +250,7 @@ struct LotGrid: View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 12, pinnedViews: .sectionHeaders) {
                 if model.isPicking {
-                    let plan = PickList.plan(for: rows.map(\.lot))
+                    let plan = PickList.plan(for: rows.map(\.lot), separator: separator)
                     ForEach(plan.groups, id: \.location) { group in
                         Section {
                             ForEach(group.positions.map { (row: rows[$0], alsoIn: plan.alsoIn[$0] ?? []) }, id: \.row.id) { item in
@@ -567,8 +568,8 @@ enum PickList {
         var alsoIn: [Int: [String]]
     }
 
-    static func plan(for lots: [BrickLink.Lot]) -> Plan {
-        let places = lots.map { $0.locations }
+    static func plan(for lots: [BrickLink.Lot], separator: String = BrickLink.Lot.tagSeparator) -> Plan {
+        let places = lots.map { $0.locations(separator: separator) }
         let inOrder: (String, String) -> Bool = { $0.localizedStandardCompare($1) == .orderedAscending }
         var stops = Set(places.compactMap { $0.count == 1 ? $0[0] : nil })
         var assigned: [Int: String] = [:]
@@ -597,8 +598,8 @@ enum PickList {
         return Plan(groups: sorted, alsoIn: alsoIn)
     }
 
-    static func text(for order: BrickLink.Order, lots: [BrickLink.Lot]) -> String {
-        let plan = plan(for: lots)
+    static func text(for order: BrickLink.Order, lots: [BrickLink.Lot], separator: String = BrickLink.Lot.tagSeparator) -> String {
+        let plan = plan(for: lots, separator: separator)
         let lines = plan.groups.flatMap { group in group.positions.map { (group.location, $0) } }.map { location, position in
             let lot = lots[position]
             let also = plan.alsoIn[position].map { " (" + String(localized: "also in \($0.formatted(.list(type: .or)))") + ")" } ?? ""
