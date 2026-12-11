@@ -107,6 +107,8 @@ struct LocationsView: View {
     @State private var locations: [StoreLocation]?
     /// The location whose name is being edited in its row.
     @State private var renaming: String?
+    /// A rename into an existing location, waiting for the user to confirm the merge.
+    @State private var pendingMerge: (from: String, into: String)?
 
     var body: some View {
         if workspace.brickLinkCopies[.store] == nil {
@@ -153,6 +155,13 @@ struct LocationsView: View {
                 ProgressView()
             }
         }
+        .confirmationDialog("Merge Locations?", isPresented: Binding(get: { pendingMerge != nil }, set: { if !$0 { pendingMerge = nil } }),
+                            presenting: pendingMerge) { merge in
+            Button("Merge") { rename(merge.from, to: merge.into, in: document, confirmed: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { merge in
+            Text("“\(merge.into)” already exists. Renaming “\(merge.from)” to it moves all its lots into “\(merge.into)”.")
+        }
         // Undo/Redo for renames, also with no location selected.
         .focusedSceneValue(document)
         .refreshable { await refresh() }
@@ -175,10 +184,15 @@ struct LocationsView: View {
         StoreLocation.all(in: lots, separator: separator)
     }
 
-    /// Renames the location in every lot's remarks (one undo step); an existing name merges the two.
-    private func rename(_ location: String, to newName: String, in document: InventoryDocument) {
+    /// Renames the location in every lot's remarks (one undo step). An existing name merges the two, after asking
+    /// (`confirmed`).
+    private func rename(_ location: String, to newName: String, in document: InventoryDocument, confirmed: Bool = false) {
         let newName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !newName.isEmpty, newName != location else { return }
+        if !confirmed, locations?.contains(where: { $0.name == newName }) == true {
+            pendingMerge = (location, newName)
+            return
+        }
         let separator = separator, trimmedSeparator = separator.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedSeparator.isEmpty ? !newName.contains(where: \.isWhitespace) : !newName.contains(trimmedSeparator) else {
             window.error = .init(title: "Can’t Rename Location", message: String(localized: "A location name can’t contain “\(trimmedSeparator.isEmpty ? " " : trimmedSeparator)”, which separates locations in remarks."))
